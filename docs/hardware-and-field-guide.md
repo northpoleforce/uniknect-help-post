@@ -1,10 +1,10 @@
 # 硬件接线与外场装配指南
 
-桌面联调只需要两块开发板加天线和扬声器；如果要带到室外长椅旁做真实测试，或者插普通手机卡测真机短信与语音对讲，请按本文档核对引脚、拨码和供电。
+桌面联调需要两块开发板、天线和扬声器。进行户外测试，或插入手机卡测试短信和语音对讲前，请核对引脚、拨码和供电。
 
 ## 板载硬件清单
 
-核心套件是移远 UniKnect Gen1 Pro（STM32 NUCLEO-F413ZH + QADP-EC200UCNAA-Arduino），外设与板上资源对照如下：
+核心套件是移远 UniKnect Gen1 Pro（STM32 NUCLEO-F413ZH + QADP-EC200UCNAA-Arduino）。各器件的位置和用途如下：
 
 | 器件 | 板上位置 / 地址 | 作用 |
 | :--- | :--- | :--- |
@@ -31,7 +31,7 @@
 | 警闪灯 / 蜂鸣器 / 振动模块 | D3 | `PE13` | 推挽输出高电平驱动（大功率警灯请通过 NPN 三极管或光耦继电器隔离） |
 | 夜间引导照明 LED | A2 | `PC3` | 推挽输出高电平点亮（外接灯带同样建议经 MOS 管或继电器驱动） |
 
-如果改用了其他空闲排针，直接修改 `micropython/help_post/hp_config.py` 中的 `ext_help_pin`、`ext_cancel_pin`、`ext_strobe_pin`、`night_lamp_pin` 即可，不用改动驱动代码。
+使用其他空闲排针时，在 `micropython/help_post/hp_config.py` 中修改 `ext_help_pin`、`ext_cancel_pin`、`ext_strobe_pin` 和 `night_lamp_pin`，无需改动驱动代码。
 
 ## 开启真实蜂窝短信与语音轮询（USIM）
 

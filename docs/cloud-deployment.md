@@ -1,6 +1,6 @@
 # 云端 HTTPS 部署指南
 
-如果希望社区志愿者随时随地用手机或电脑通过 HTTPS 打开调度看板，可以把 `server/` 和 `web/` 部署到一台公网 Linux 服务器上。服务端只依赖 Python 3 标准库和 SQLite，一台 1 核 1 GB 内存的轻量主机就够跑。
+将 `server/` 和 `web/` 部署到公网 Linux 服务器后，社区志愿者便可以通过 HTTPS 在手机或电脑上打开调度看板。服务端依赖 Python 3 标准库和 SQLite，可在 1 核、1 GB 内存的轻量主机上运行。
 
 ## 服务器前置条件
 
@@ -35,7 +35,7 @@ include /etc/nginx/snippets/quectel-coexist-*.conf;
 - 第 2 个参数：对外提供 HTTPS 访问的域名，部署完成后看板地址为 `https://<域名>/help/`。
 - 第 3 个参数（可选）：附加监听的第二个 MQTT Broker，默认同时桥接本机 `127.0.0.1:1883` 和公共 `broker.emqx.io:1883`；如果只允许私有 Broker 接入，传 `none` 关闭公共 Broker 桥接。
 
-如果这台服务器同域名下还跑着其他服务，可以在命令前加上 `COEXIST_HEALTH_URLS` 环境变量，脚本会在重载 Nginx 后一并确认其他服务没有受影响：
+如果同一域名下还有其他服务，可以通过 `COEXIST_HEALTH_URLS` 指定健康检查地址。脚本重载 Nginx 后会检查这些地址：
 
 ```bash
 COEXIST_HEALTH_URLS="https://help.example.com/api/health" \
@@ -72,4 +72,4 @@ sudo journalctl -u quectel-help-post -f -n 80
 curl -fsS https://help.example.com/help/api/health
 ```
 
-如果打算接入社区现有的微信机器人、飞书群机器人或网格工单系统，可以在网页看板“桩体策略与远程配置”页签最底部填写 Webhook URL，后端会在收到求助或防拆事件时异步 POST 一份标准 JSON，留空则不发出任何外部请求。
+如需接入社区现有的微信机器人、飞书群机器人或网格工单系统，在网页看板“桩体策略与远程配置”页签底部填写 Webhook URL。后端收到求助或防拆事件时会异步 POST 一份标准 JSON；留空则不发送外部请求。

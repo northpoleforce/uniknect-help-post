@@ -1,14 +1,14 @@
 # 实机排障与踩坑手册
 
-下面 6 个问题都在 STM32 NUCLEO-F413ZH + QADP-EC200UCNAA-Arduino 真机上实际撞过，后面附了一张常见异常排查表。
+以下记录了 STM32 NUCLEO-F413ZH + QADP-EC200UCNAA-Arduino 真机调试中遇到的 6 个问题，文末还有常见异常速查表。
 
-## 踩过的 6 个实机工程坑
+## 真机调试中遇到的问题
 
 ### 1. 使用 `Pin('D8')` 导致串口 REPL 彻底失联
 
 按照 Arduino 扩展板丝印把外部引脚写成 `machine.Pin("D8")` 或 `Pin("D2")` 时，NUCLEO-F413ZH 的 MicroPython 固件把 `'D8'` 解析成了芯片的 `PD8` 引脚，也就是板载 ST-LINK 的 `USART3_TX`。只要初始化为输出，USB 虚拟串口立刻断连。
 
-解决办法是所有外接 GPIO 全部写明 STM32 芯片原生引脚名：`PF15`（D2）、`PE11`（D5）、`PE13`（D3）、`PC3`（A2）。万一自己改动引脚不小心锁死串口，上电或按 RESET 时持续按住板载蓝色键 `SW`（`PC13`）超过 0.6 秒，进入 `boot.py` 安全模式跳过 `main.py` 即可救回。
+外接 GPIO 应使用 STM32 芯片原生引脚名：`PF15`（D2）、`PE11`（D5）、`PE13`（D3）、`PC3`（A2）。万一自己改动引脚不小心锁死串口，上电或按 RESET 时持续按住板载蓝色键 `SW`（`PC13`）超过 0.6 秒，进入 `boot.py` 安全模式跳过 `main.py` 即可救回。
 
 ### 2. MicroPython 缺少 `str.isalnum()` 与 `.splitlines()`
 

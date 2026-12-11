@@ -1,6 +1,6 @@
 # 快速上手指南
 
-不管你手头有没有开发板，都可以按手上的条件挑一条路径先跑起来。
+有开发板时可以直接组装和刷机；没有开发板也可以先运行看板或仿真器。
 
 ## 环境要求
 
@@ -8,7 +8,7 @@
 - 刷写开发板与运行自动化测试：额外安装 `pyserial` 和 `pytest`（`pip install -r requirements.txt`）。
 - 校验前端内嵌 JS 语法（可选）：Node.js 18+。
 
-先执行体检脚本确认本机环境与串口：
+先运行以下命令，检查本机环境与串口：
 
 ```bash
 ./scripts/help_post.sh doctor
@@ -16,7 +16,7 @@
 
 ## 路径一：零硬件体验调度看板
 
-直接拉起本地调度台，默认监听 `http://127.0.0.1:8092`，同时会注入一台演示求助桩 `demo_park_post_03`：
+以下命令启动本地调度台，默认监听 `http://127.0.0.1:8092`，并创建演示求助桩 `demo_park_post_03`：
 
 ```bash
 ./scripts/help_post.sh start
@@ -44,7 +44,7 @@
 ./scripts/help_post.sh sim
 ```
 
-仿真器复用 `micropython/help_post/hp_app.py` 里的设备端真实状态机，只是把底层传感器和蜂窝模块替换成可控的模拟对象。进入 `sim>` 提示符后输入单个字母回车即可操作：
+仿真器复用 `micropython/help_post/hp_app.py` 中的设备状态机，传感器和蜂窝模块由模拟对象代替。在 `sim>` 提示符下输入字母并回车：
 
 - `h`：长按触发求助状态机
 - `c`：按下取消键撤回误触
@@ -86,7 +86,7 @@ HELP_POST_SERIAL=/dev/ttyACM1 ./scripts/help_post.sh flash
 
 刷机脚本会依次完成以下动作：等待串口空闲、自动发 UART Break 复位进入 Raw REPL、清理旧残留 `.py` 文件、检测并自动修复 VfsFat 孤儿簇泄漏、用 `tokenize` 去除注释压缩代码、通过 Raw-Paste 分片写入并逐个校验 SHA-256，随后执行一次真机自检，打印出包含 I2C 地址、加速度、温湿度、光敏、电压、4G IP、RSRP/SINR 和剩余 Flash/RAM 的 `SELF_TEST_JSON`，最后软重启自动拉起主程序。
 
-想持续查看串口输出可以运行：
+需要持续查看串口输出时，运行：
 
 ```bash
 ./scripts/help_post.sh monitor
