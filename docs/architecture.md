@@ -111,7 +111,7 @@ stateDiagram-v2
 | `GET /` | 返回单文件前端页面 `web/help_post.html` |
 | `GET /vendor/<file>` | 托管本地静态库（`leaflet.min.js`、`leaflet.min.css`） |
 | `GET /api/health` | 健康检查，返回 MQTT 双 Broker 状态与在线汇总 |
-| `GET /api/overview` | 返回全部桩位、最近 60 条工单、80 条通信流水、30 条指令、每日运维日报和 Webhook 配置 |
+| `GET /api/overview` | 返回全部桩位、最近 60 条工单、80 条通信流水、30 条指令、每日运维日报和 Webhook 启用状态（不返回地址） |
 | `POST /api/incidents/<id>/ack` | 受理签收工单，并下发 `ack_help` 附带自定义安抚语音 |
 | `POST /api/incidents/<id>/resolve` | 结案工单，下发 `resolve_help` 让桩体恢复待机 |
 | `POST /api/incidents/<id>/cancel` | 撤回误触工单，下发 `cancel_help` |
@@ -123,7 +123,7 @@ stateDiagram-v2
 | `POST /api/posts/<device_id>/hangup` | 下发挂断通话指令 |
 | `POST /api/posts/<device_id>/simulate_help` | 下发远程模拟求助测试 |
 | `POST /api/demo/scenario` | 触发内置演练导演台（7 个场景名见 `help_post_server.py`） |
-| `POST /api/settings/webhook` | 配置或清空可选的社区网格 HTTP Webhook 转发地址 |
+| `POST /api/settings/webhook` | 设置服务器环境变量批准的 HTTPS Webhook 地址，或清空并关闭转发；详见云端部署指南 |
 
 ## SQLite 存储结构
 

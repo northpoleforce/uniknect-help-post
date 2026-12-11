@@ -20,6 +20,7 @@ for p in (SERVER_DIR, MP_HP_DIR):
 import hp_config
 import hp_geo
 from help_post_engine import HelpPostStore
+from help_post_webhook import approved_url
 from mqtt_lite import MQTTLiteClient
 
 WEB_HTML_PATH = os.path.abspath(os.path.join(ROOT_DIR, "web", "help_post.html"))
@@ -520,6 +521,9 @@ def make_handler(store, bridge, director, public_url=""):
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Referrer-Policy", "no-referrer")
             self.end_headers()
             self.wfile.write(body)
 
@@ -535,20 +539,44 @@ def make_handler(store, bridge, director, public_url=""):
             self.send_response(200)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(raw)))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Referrer-Policy", "no-referrer")
             self.send_header("Cache-Control", "no-cache" if path.endswith(".html") else "public, max-age=86400")
             self.end_headers()
             self.wfile.write(raw)
 
         def _read_json_body(self):
-            length = int(self.headers.get("Content-Length") or "0")
-            if length <= 0:
+            ctype = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+            if ctype != "application/json":
+                self._send_json({"ok": False, "error": "Content-Type must be application/json"}, status=415)
+                return None
+            try:
+                length = int(self.headers.get("Content-Length") or "0")
+            except ValueError:
+                self._send_json({"ok": False, "error": "invalid Content-Length"}, status=400)
+                return None
+            if length < 0 or length > 65536:
+                self._send_json({"ok": False, "error": "request body too large"}, status=413)
+                return None
+            if length == 0:
                 return {}
-            raw = self.rfile.read(min(length, 262144))
+            raw = self.rfile.read(length)
             try:
                 val = json.loads(raw.decode("utf-8"))
-                return val if isinstance(val, dict) else {}
-            except Exception:
-                return {}
+            except Exception as e:
+                self._send_json({"ok": False, "error": f"invalid json: {e}"}, status=400)
+                return None
+            if not isinstance(val, dict):
+                self._send_json({"ok": False, "error": "JSON object required"}, status=400)
+                return None
+            return val
+
+        def do_OPTIONS(self):
+            self.send_response(405)
+            self.send_header("Allow", "GET, HEAD, POST")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
 
         def do_HEAD(self):
             path = urlparse(self.path).path
@@ -603,6 +631,8 @@ def make_handler(store, bridge, director, public_url=""):
         def do_POST(self):
             path = urlparse(self.path).path
             body = self._read_json_body()
+            if body is None:
+                return
             parts = [p for p in path.split("/") if p]
 
             # /api/incidents/<id>/<action>
@@ -708,11 +738,11 @@ def make_handler(store, bridge, director, public_url=""):
             # /api/settings/webhook
             if path == "/api/settings/webhook":
                 url = str(body.get("webhook_url") or "").strip()
-                if url and not (url.startswith("http://") or url.startswith("https://")):
-                    self._send_json({"error": "invalid_url"}, status=400)
+                if url and not approved_url(url):
+                    self._send_json({"error": "webhook_not_approved"}, status=400)
                     return
                 store.set_setting("grid_webhook_url", url)
-                self._send_json({"ok": True, "webhook_url": url})
+                self._send_json({"ok": True, "webhook_configured": bool(url)})
                 return
 
             self._send_json({"error": "not_found", "path": path}, status=404)
@@ -753,7 +783,7 @@ def create_server(
 
 def main():
     parser = argparse.ArgumentParser(description="社区无障碍求助按钮调度台后端服务器")
-    parser.add_argument("--host", default="0.0.0.0")
+    parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8092)
     parser.add_argument("--broker", default="broker.emqx.io")
     parser.add_argument("--mqtt-port", type=int, default=1883)

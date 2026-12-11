@@ -6,7 +6,6 @@ import sqlite3
 import sys
 import threading
 import time
-import urllib.request
 
 SERVER_DIR = os.path.dirname(os.path.abspath(__file__))
 MP_HP_DIR = os.path.abspath(os.path.join(SERVER_DIR, "..", "micropython", "help_post"))
@@ -15,6 +14,7 @@ if MP_HP_DIR not in sys.path:
 
 import hp_config
 import hp_geo
+from help_post_webhook import approved_url, post_webhook
 
 
 def _now_ts():
@@ -652,7 +652,7 @@ class HelpPostStore:
     def _dispatch_optional_webhook(self, device_id, etype, event_id, payload):
         """仅当管理员显式配置了社区网格/微信/短信网关 Webhook URL 时异步推送（绝不编造第三方 URL）。"""
         url = self.get_setting("grid_webhook_url", "").strip()
-        if not (url.startswith("http://") or url.startswith("https://")):
+        if not approved_url(url):
             return
 
         def _send():
@@ -670,24 +670,18 @@ class HelpPostStore:
                     },
                     ensure_ascii=False,
                 ).encode("utf-8")
-                req = urllib.request.Request(
-                    url,
-                    data=body,
-                    headers={"Content-Type": "application/json; charset=utf-8"},
-                    method="POST",
-                )
-                with urllib.request.urlopen(req, timeout=8) as resp:
-                    ok = 200 <= resp.status < 300
-                    detail = f"HTTP {resp.status}"
-            except Exception as e:
-                detail = str(e)
+                status = post_webhook(url, body)
+                ok = 200 <= status < 300
+                detail = f"HTTP {status}"
+            except Exception:
+                detail = "Webhook 发送失败"
             with self._lock:
                 self._insert_comm_log_unlocked(
                     device_id,
                     event_id,
                     "webhook",
                     "grid_gateway_push",
-                    {"name": "社区网格网关", "phone": url[:48], "mode": "http_webhook", "ok": ok, "text": detail},
+                    {"name": "社区网格网关", "phone": "", "mode": "http_webhook", "ok": ok, "text": detail},
                 )
                 self._conn.commit()
 
@@ -726,6 +720,11 @@ class HelpPostStore:
                     d["detail"] = json.loads(d.pop("detail_json") or "{}")
                 except Exception:
                     d["detail"] = {}
+                if d.get("channel") == "webhook":
+                    old = d["detail"]
+                    d["phone"] = ""
+                    d["text"] = ""
+                    d["detail"] = {"name": "社区网格网关", "phone": "", "mode": "http_webhook", "ok": bool(old.get("ok")) if isinstance(old, dict) else False, "text": ""}
                 d["time_str"] = _local_time_str(d["ts"])
                 comm_logs.append(d)
 
@@ -776,5 +775,7 @@ class HelpPostStore:
             "comm_logs": comm_logs,
             "daily_report": daily_report,
             "commands": commands,
-            "webhook_url": webhook_url,
+            "webhook_url": "",
+            "webhook_configured": bool(webhook_url),
+            "webhook_enabled": approved_url(webhook_url),
         }

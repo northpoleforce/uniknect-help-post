@@ -70,17 +70,16 @@ def main():
 
     py_files = (
         sorted(glob.glob(os.path.join(ROOT_DIR, "micropython", "help_post", "*.py")))
-        + [
-            os.path.join(ROOT_DIR, "server", "help_post_engine.py"),
-            os.path.join(ROOT_DIR, "server", "help_post_server.py"),
-            os.path.join(ROOT_DIR, "server", "simulate_help_post.py"),
-            os.path.join(ROOT_DIR, "tools", "deploy_help_post.py"),
-            os.path.join(ROOT_DIR, "tests", "test_help_post.py"),
-        ]
+        + sorted(glob.glob(os.path.join(ROOT_DIR, "server", "*.py")))
+        + sorted(glob.glob(os.path.join(ROOT_DIR, "tools", "*.py")))
+        + sorted(glob.glob(os.path.join(ROOT_DIR, "tests", "*.py")))
     )
     run_step("Python syntax compile check", [sys.executable, "-m", "py_compile", *py_files])
+    sh_files = sorted(glob.glob(os.path.join(ROOT_DIR, "scripts", "*.sh")))
+    if sh_files:
+        run_step("Shell script syntax check", ["bash", "-n", *sh_files])
     check_html_js()
-    run_step("Pytest unit + MQTT loopback integration tests", [sys.executable, "-m", "pytest", "-v", "tests/test_help_post.py"])
+    run_step("Pytest unit + MQTT loopback + security tests", [sys.executable, "-m", "pytest", "-v", "tests"])
 
     if args.cloud_url:
         check_cloud_url(args.cloud_url)

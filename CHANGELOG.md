@@ -1,5 +1,15 @@
 # 变更记录
 
+## v1.1.0 (2026-12-11)
+
+### 安全与部署加固
+
+- 新增 `server/help_post_webhook.py`：Webhook 转发要求先由服务端环境变量 `HELP_POST_WEBHOOK_URL` 精确批准 HTTPS 地址，固定解析后的公网 IP 与 TLS 主机名并禁止重定向，彻底防范 SSRF、DNS 重绑定与令牌回显泄露。
+- `server/help_post_server.py` CLI 默认监听地址改为 `127.0.0.1`，补齐安全响应头、`OPTIONS` 405、`Content-Type: application/json` 与请求体大小限制。
+- 前端 `web/help_post.html` 不再回显 Webhook 地址，为地图链接与日志链接化加入 `http:`/`https:` 协议白名单校验。
+- `scripts/deploy_help_post_cloud.sh` 要求显式指定 `extra-broker`（`host:port` 或 `none`），同步包含 `help_post_webhook.py`，共存代理片段拒绝非 HTTPS 请求。
+- 新增 `tests/test_webhook_security.py`、`tests/test_cloud_deploy_safety.py` 与 `tests/test_http_security.py`，并全量纳入 `tools/verify_help_post.py` 与 CI。
+
 ## v1.0.0 (2026-12-11)
 
 社区无障碍求助按钮（UniKnect Help Post）首个完整可用版本，已完成桌面仿真、本地 TCP MQTT 环回测试、STM32 NUCLEO-F413ZH + QADP-EC200U 实机烧录及云端 HTTPS 调度台联调。

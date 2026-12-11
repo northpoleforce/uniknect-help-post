@@ -4,16 +4,16 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REMOTE_HOST="${1:-}"
 HTTPS_DOMAIN="${2:-}"
-EXTRA_BROKER="${3:-broker.emqx.io:1883}"
+EXTRA_BROKER="${3:-}"
 
 if [ -z "$REMOTE_HOST" ] || [ -z "$HTTPS_DOMAIN" ]; then
   cat <<'USAGE'
 用法:
-  ./scripts/deploy_help_post_cloud.sh <ssh_host> <https_domain> [extra_broker]
+  ./scripts/deploy_help_post_cloud.sh <ssh_host> <https_domain> <extra_broker>
 
 示例:
-  ./scripts/deploy_help_post_cloud.sh root@your-server.example help.example.com
   ./scripts/deploy_help_post_cloud.sh root@your-server.example help.example.com none
+  ./scripts/deploy_help_post_cloud.sh root@your-server.example help.example.com private-broker.example:1883
 
 可选环境变量:
   COEXIST_HEALTH_URLS="https://help.example.com/api/health"  # 追加验证同域其他共存服务
@@ -29,6 +29,12 @@ PUBLIC_URL="https://${HTTPS_DOMAIN}/help/"
 
 echo "=== 部署社区无障碍求助守望台 HTTPS 共存服务 -> ${REMOTE_HOST} (${PUBLIC_URL}) ==="
 
+# 每次部署都要求明确选择，避免既有设备因默认值变化而断联。
+if [[ "$EXTRA_BROKER" != "none" && ! "$EXTRA_BROKER" =~ ^[a-zA-Z0-9._-]+:[0-9]+$ ]]; then
+  echo "[ERROR] 必须显式指定 extra-broker 为 host:port 或 none；先核对既有设备的 Broker" >&2
+  exit 1
+fi
+
 # 1. 部署前本地静态语法校验
 python3 -m py_compile \
   "$ROOT_DIR/micropython/help_post/hp_config.py" \
@@ -36,6 +42,7 @@ python3 -m py_compile \
   "$ROOT_DIR/micropython/help_post/hp_geo.py" \
   "$ROOT_DIR/server/mqtt_lite.py" \
   "$ROOT_DIR/server/help_post_engine.py" \
+  "$ROOT_DIR/server/help_post_webhook.py" \
   "$ROOT_DIR/server/help_post_server.py"
 
 if command -v node >/dev/null 2>&1; then
@@ -76,6 +83,7 @@ done
 rsync -az -e "ssh $SSH_OPTS" \
   "$ROOT_DIR/server/help_post_server.py" \
   "$ROOT_DIR/server/help_post_engine.py" \
+  "$ROOT_DIR/server/help_post_webhook.py" \
   "$ROOT_DIR/server/mqtt_lite.py" \
   "${REMOTE_HOST}:${REMOTE_DIR}/server/"
 
@@ -147,6 +155,7 @@ location = /help {
 }
 
 location ^~ /help/ {
+    if (\$scheme != https) { return 403; }
     proxy_pass http://${BIND_HOST}:${BIND_PORT}/;
     proxy_http_version 1.1;
     proxy_set_header Host \$host;

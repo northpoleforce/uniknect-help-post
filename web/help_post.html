@@ -1259,11 +1259,12 @@
               </div>
             </form>
 
-            <div class="section-subhead">可选：社区网格系统 HTTP Webhook 转发（默认留空，按需配置）</div>
+            <div class="section-subhead">可选：社区网格系统 HTTPS Webhook（须先由服务器管理员批准地址）</div>
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
               <input class="input mono" id="webhook-url-input" type="url" placeholder="https://your-community-grid.example/webhook（可选，留空表示不转发）" style="flex:1;min-width:260px;" />
               <button type="button" class="btn" id="btn-save-webhook">保存 Webhook 地址</button>
             </div>
+            <div id="webhook-status" style="font-size:12px;margin-top:6px;">地址不会回显；留空保存可关闭转发。</div>
           </div>
         </section>
       </div>
@@ -1340,6 +1341,30 @@
           .replace(/>/g, "&gt;")
           .replace(/"/g, "&quot;")
           .replace(/'/g, "&#39;");
+      }
+
+      function safeHttpUrl(value) {
+        try {
+          const url = new URL(String(value || ""));
+          return url.protocol === "http:" || url.protocol === "https:" ? url.href : "";
+        } catch (_) {
+          return "";
+        }
+      }
+
+      function linkifySafeText(raw) {
+        return String(raw || "")
+          .split(/(https?:\/\/[^\s<>"']+)/g)
+          .map((part, idx) => {
+            if (idx % 2 === 1) {
+              const safe = safeHttpUrl(part);
+              if (safe) {
+                return `<a href="${escapeHtml(safe)}" target="_blank" rel="noopener noreferrer">${escapeHtml(part)}</a>`;
+              }
+            }
+            return escapeHtml(part);
+          })
+          .join("");
       }
 
       function toast(msg, kind = "info") {
@@ -1687,10 +1712,10 @@
                 ${inc.cancel_reason ? `<div>撤回原因：${escapeHtml(inc.cancel_reason)}</div>` : ""}
               </div>
               <div class="inc-actions">
-                ${st === "active" ? `<button type="button" class="btn btn-primary btn-sm" data-inc-ack="${inc.id}">受理签收并语音安抚</button>` : ""}
-                ${canAct ? `<button type="button" class="btn btn-success btn-sm" data-inc-resolve="${inc.id}">到场结案</button>` : ""}
-                ${st === "active" ? `<button type="button" class="btn btn-sm" data-inc-cancel="${inc.id}">撤回 / 误触</button>` : ""}
-                ${inc.amap_url ? `<a class="btn btn-subtle btn-sm" target="_blank" rel="noopener noreferrer" href="${escapeHtml(inc.amap_url)}">高德位置</a>` : ""}
+                ${st === "active" ? `<button type="button" class="btn btn-primary btn-sm" data-inc-ack="${escapeHtml(inc.id)}">受理签收并语音安抚</button>` : ""}
+                ${canAct ? `<button type="button" class="btn btn-success btn-sm" data-inc-resolve="${escapeHtml(inc.id)}">到场结案</button>` : ""}
+                ${st === "active" ? `<button type="button" class="btn btn-sm" data-inc-cancel="${escapeHtml(inc.id)}">撤回 / 误触</button>` : ""}
+                ${safeHttpUrl(inc.amap_url) ? `<a class="btn btn-subtle btn-sm" target="_blank" rel="noopener noreferrer" href="${escapeHtml(safeHttpUrl(inc.amap_url))}">高德位置</a>` : ""}
               </div>
             </article>
           `;
@@ -1711,10 +1736,7 @@
         tbody.innerHTML = rows.map((r) => {
           const okCls = r.ok ? "ok" : "warn";
           const chTxt = chMap[r.channel] || r.channel;
-          const textEsc = escapeHtml(r.content || "").replace(
-            /(https?:\/\/[^\s&lt;&gt;]+)/g,
-            '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>'
-          );
+          const textEsc = linkifySafeText(r.content || "");
           return `
             <tr>
               <td class="mono" style="font-size:12px;">${escapeHtml(r.time_str)}</td>
@@ -1860,7 +1882,9 @@
       function syncConfigForm(post, ov, force = false) {
         if (!post) return;
         if (!state.webhookDirty && ov) {
-          document.getElementById("webhook-url-input").value = ov.webhook_url || "";
+          document.getElementById("webhook-status").textContent = ov.webhook_enabled
+            ? "Webhook 已启用；地址不会回显，留空保存可关闭。"
+            : (ov.webhook_configured ? "已保存地址，但服务器未批准；转发已关闭。" : "Webhook 未启用；地址不会回显，留空保存可关闭。");
         }
         if (!force && state.configDirty) return;
         const cfg = post.config || {};
@@ -2178,8 +2202,10 @@
         const url = document.getElementById("webhook-url-input").value.trim();
         try {
           await apiPost("api/settings/webhook", { webhook_url: url });
+          document.getElementById("webhook-url-input").value = "";
           state.webhookDirty = false;
           toast(url ? "社区网格 Webhook 地址已保存" : "已清空 Webhook 地址", "ok");
+          refreshOverview(true);
         } catch (err) {
           toast(`保存失败: ${err.message}`, "err");
         }
