@@ -1,0 +1,2206 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>社区无障碍求助守望台 · UniKnect 4G Cat.1</title>
+  <link rel="stylesheet" href="vendor/leaflet.min.css" />
+  <style>
+    :root {
+      /* Microsoft Fluent 2 Warm Light Design Tokens */
+      --canvas: #F8F5EF;
+      --canvas-alt: #F1ECE3;
+      --surface: #FFFFFF;
+      --surface-subtle: #FCFBF8;
+      --surface-hover: #F5F1E9;
+      --acrylic-bg: rgba(252, 250, 246, 0.86);
+
+      --ink-primary: #1F1B16;
+      --ink-secondary: #564D43;
+      --ink-muted: #70665B;
+      --ink-on-accent: #FFFFFF;
+
+      --stroke-subtle: rgba(45, 35, 24, 0.08);
+      --stroke-default: rgba(45, 35, 24, 0.12);
+      --stroke-strong: rgba(45, 35, 24, 0.22);
+      --stroke-elevation-bottom: rgba(45, 35, 24, 0.16);
+
+      /* Fluent Warm Civic Semantic Palette (WCAG AA >= 4.5:1) */
+      --brand: #0F6CBD;
+      --brand-hover: #115EA3;
+      --brand-pressed: #0E4775;
+      --brand-tint: #EAF3FC;
+      --brand-border: #B4D4F2;
+
+      --success: #107C41;
+      --success-tint: #EAF7EE;
+      --success-border: #B3DEC0;
+
+      --warning: #9D5308;
+      --warning-tint: #FFF5E4;
+      --warning-border: #EBC896;
+
+      --danger: #C42B1C;
+      --danger-hover: #A52215;
+      --danger-tint: #FDECEB;
+      --danger-border: #F2B6B0;
+
+      --lantern: #8A5A00;
+      --lantern-tint: #FEF7DC;
+      --lantern-border: #E8D082;
+
+      --shadow-card: 0 2px 5px rgba(45, 33, 20, 0.04), 0 0 1px rgba(45, 33, 20, 0.05);
+      --shadow-elevated: 0 8px 20px rgba(45, 33, 20, 0.09), 0 2px 5px rgba(45, 33, 20, 0.04);
+
+      --radius-sm: 4px;
+      --radius-md: 6px;
+      --radius-lg: 8px;
+      --radius-xl: 12px;
+
+      --font-sans: "Segoe UI Variable Text", "Segoe UI Variable Display", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", -apple-system, sans-serif;
+      --font-mono: "Cascadia Code", "Consolas", "SFMono-Regular", ui-monospace, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--canvas);
+      background-image:
+        radial-gradient(920px 420px at 8% -6%, rgba(255, 224, 178, 0.28), transparent 65%),
+        radial-gradient(760px 380px at 94% 0%, rgba(196, 226, 252, 0.24), transparent 62%);
+      background-attachment: fixed;
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--brand); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    :focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
+      border-radius: var(--radius-sm);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+
+    /* Top PoC Compliance Strip */
+    .poc-strip {
+      background: var(--warning-tint);
+      border-bottom: 1px solid var(--warning-border);
+      color: #6B3905;
+      font-size: 12.5px;
+      padding: 7px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-align: center;
+    }
+    .poc-strip svg { flex-shrink: 0; color: var(--warning); }
+
+    /* Sticky Fluent Acrylic Command Bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 600;
+      background: var(--acrylic-bg);
+      backdrop-filter: saturate(160%) blur(20px);
+      -webkit-backdrop-filter: saturate(160%) blur(20px);
+      border-bottom: 1px solid var(--stroke-default);
+    }
+    .topbar-inner {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      border-radius: var(--radius-lg);
+      background: linear-gradient(155deg, #1676C8 0%, #0D599C 100%);
+      color: #FFFFFF;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 2px 6px rgba(15, 108, 189, 0.25);
+      flex-shrink: 0;
+    }
+    .brand-title {
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--ink-primary);
+      line-height: 1.2;
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: var(--ink-secondary);
+      margin-top: 2px;
+    }
+    .topbar-status {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Pills & Badges */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      border: 1px solid var(--stroke-default);
+      background: var(--surface);
+      color: var(--ink-secondary);
+      white-space: nowrap;
+    }
+    .pill.ok { background: var(--success-tint); border-color: var(--success-border); color: var(--success); }
+    .pill.warn { background: var(--warning-tint); border-color: var(--warning-border); color: var(--warning); }
+    .pill.danger { background: var(--danger-tint); border-color: var(--danger-border); color: var(--danger); }
+    .pill.brand { background: var(--brand-tint); border-color: var(--brand-border); color: var(--brand); }
+    .pill.lantern { background: var(--lantern-tint); border-color: var(--lantern-border); color: var(--lantern); }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+      display: inline-block;
+    }
+    .dot.pulse { animation: pulse-ring 1.8s infinite; }
+    @keyframes pulse-ring {
+      0% { box-shadow: 0 0 0 0 rgba(196, 43, 28, 0.45); }
+      70% { box-shadow: 0 0 0 7px rgba(196, 43, 28, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(196, 43, 28, 0); }
+    }
+
+    /* Fluent 2 Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 34px;
+      padding: 6px 13px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--stroke-default);
+      border-bottom-color: var(--stroke-elevation-bottom);
+      background: var(--surface);
+      color: var(--ink-primary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+      white-space: nowrap;
+    }
+    .btn:hover { background: var(--surface-hover); }
+    .btn:active { background: var(--canvas-alt); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--brand);
+      color: var(--ink-on-accent);
+      border-color: rgba(0, 0, 0, 0.08);
+      border-bottom-color: var(--brand-pressed);
+    }
+    .btn-primary:hover { background: var(--brand-hover); }
+    .btn-danger {
+      background: var(--danger);
+      color: #FFFFFF;
+      border-color: rgba(0, 0, 0, 0.08);
+      border-bottom-color: #8E1B10;
+    }
+    .btn-danger:hover { background: var(--danger-hover); }
+    .btn-success {
+      background: var(--success);
+      color: #FFFFFF;
+      border-color: rgba(0, 0, 0, 0.08);
+      border-bottom-color: #0B5D30;
+    }
+    .btn-success:hover { background: #0E6D39; }
+    .btn-subtle {
+      background: transparent;
+      border-color: transparent;
+    }
+    .btn-subtle:hover { background: rgba(45, 35, 24, 0.06); }
+    .btn-sm { min-height: 29px; padding: 4px 10px; font-size: 12.5px; }
+
+    /* Page Container */
+    .page {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 18px 24px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Fluent Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--stroke-subtle);
+      border-bottom-color: var(--stroke-elevation-bottom);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+    }
+    .card-header {
+      padding: 14px 18px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--stroke-subtle);
+      flex-wrap: wrap;
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--ink-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+    }
+    .card-title svg { color: var(--brand); flex-shrink: 0; }
+    .card-body { padding: 16px 18px; }
+
+    /* Demo Command Strip */
+    .demo-bar {
+      background: var(--surface-subtle);
+      border: 1px solid var(--stroke-default);
+      border-radius: var(--radius-lg);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .demo-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .demo-label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-right: 4px;
+    }
+    .demo-note {
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+      background: var(--canvas);
+      border: 1px solid var(--stroke-subtle);
+      border-radius: var(--radius-md);
+      padding: 5px 10px;
+      max-width: 520px;
+    }
+
+    /* KPI Strip (4 Metrics) */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--stroke-subtle);
+      border-bottom-color: var(--stroke-elevation-bottom);
+      border-radius: var(--radius-lg);
+      padding: 14px 16px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .kpi-card.alert-active {
+      background: #FFF9F8;
+      border-color: var(--danger-border);
+      border-left: 4px solid var(--danger);
+    }
+    .kpi-label { font-size: 12.5px; color: var(--ink-secondary); font-weight: 500; }
+    .kpi-value {
+      font-size: 26px;
+      font-weight: 600;
+      line-height: 1.2;
+      margin-top: 4px;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-primary);
+    }
+    .kpi-sub { font-size: 12px; color: var(--ink-muted); margin-top: 3px; }
+    .kpi-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-md);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    /* Main Workspace Grid: Left Rail + Right Main */
+    .workspace {
+      display: grid;
+      grid-template-columns: 290px minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    /* Left Post Navigation Rail */
+    .post-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px;
+    }
+    .post-item {
+      position: relative;
+      width: 100%;
+      text-align: left;
+      background: var(--surface-subtle);
+      border: 1px solid var(--stroke-subtle);
+      border-radius: var(--radius-md);
+      padding: 12px 12px 12px 15px;
+      cursor: pointer;
+      transition: background-color 0.14s ease, border-color 0.14s ease;
+      font-family: inherit;
+      color: inherit;
+    }
+    .post-item:hover { background: var(--surface-hover); }
+    .post-item.selected {
+      background: #F4F8FD;
+      border-color: var(--brand-border);
+    }
+    .post-item.selected::before {
+      content: "";
+      position: absolute;
+      left: 3px;
+      top: 10px;
+      bottom: 10px;
+      width: 3px;
+      border-radius: 99px;
+      background: var(--brand);
+    }
+    .post-item-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .post-name {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--ink-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .post-meta {
+      font-size: 12px;
+      color: var(--ink-muted);
+      margin-top: 4px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Right Column Stack */
+    .main-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    /* 6-Stage FSM Stepper */
+    .fsm-wrap {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .fsm-step {
+      position: relative;
+      padding: 10px 10px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--stroke-subtle);
+      background: var(--surface-subtle);
+      transition: all 0.16s ease;
+    }
+    .fsm-step-num {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      font-family: var(--font-mono);
+    }
+    .fsm-step-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      margin-top: 2px;
+    }
+    .fsm-step-sub {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+    .fsm-step.passed {
+      background: var(--success-tint);
+      border-color: var(--success-border);
+    }
+    .fsm-step.passed .fsm-step-title,
+    .fsm-step.passed .fsm-step-num { color: var(--success); }
+    .fsm-step.active {
+      background: var(--brand-tint);
+      border-color: var(--brand);
+      box-shadow: 0 0 0 1px var(--brand);
+    }
+    .fsm-step.active .fsm-step-title,
+    .fsm-step.active .fsm-step-num { color: var(--brand-pressed); }
+    .fsm-step.active-urgent {
+      background: var(--danger-tint);
+      border-color: var(--danger);
+      box-shadow: 0 0 0 1px var(--danger);
+    }
+    .fsm-step.active-urgent .fsm-step-title,
+    .fsm-step.active-urgent .fsm-step-num { color: var(--danger); }
+
+    .quick-cmd-row {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--stroke-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .quick-cmd-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    /* Middle Split: Map + Incidents */
+    .split-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      gap: 16px;
+      align-items: stretch;
+    }
+    .map-box {
+      height: 340px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--stroke-default);
+      overflow: hidden;
+      background: #EFECE5;
+      position: relative;
+    }
+    .map-fallback {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 20px;
+      text-align: center;
+      color: var(--ink-secondary);
+      background: linear-gradient(135deg, #F4F0E8 0%, #EBF2F7 100%);
+    }
+    .geo-footer {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+    }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+    /* Incidents List */
+    .incident-scroll {
+      max-height: 404px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 14px 16px;
+    }
+    .inc-card {
+      border: 1px solid var(--stroke-default);
+      border-radius: var(--radius-md);
+      padding: 12px 13px;
+      background: var(--surface-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .inc-card.status-active {
+      background: #FFF9F8;
+      border-color: var(--danger-border);
+      border-left: 4px solid var(--danger);
+    }
+    .inc-card.status-acked {
+      background: #F6FAFE;
+      border-color: var(--brand-border);
+      border-left: 4px solid var(--brand);
+    }
+    .inc-card.status-resolved {
+      border-left: 4px solid var(--success);
+    }
+    .inc-card.status-cancelled {
+      border-left: 4px solid var(--ink-muted);
+      opacity: 0.85;
+    }
+    .inc-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .inc-title { font-weight: 600; font-size: 13.5px; color: var(--ink-primary); }
+    .inc-meta { font-size: 12px; color: var(--ink-secondary); line-height: 1.5; }
+    .inc-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+
+    /* Fluent Pivot Tabs */
+    .pivot-bar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 0 16px;
+      border-bottom: 1px solid var(--stroke-subtle);
+      overflow-x: auto;
+    }
+    .pivot-tab {
+      position: relative;
+      background: transparent;
+      border: none;
+      padding: 12px 14px;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .pivot-tab:hover { color: var(--ink-primary); }
+    .pivot-tab.active {
+      color: var(--brand);
+      font-weight: 600;
+    }
+    .pivot-tab.active::after {
+      content: "";
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 0;
+      height: 3px;
+      border-radius: 3px 3px 0 0;
+      background: var(--brand);
+    }
+    .tab-panel { display: none; padding: 16px 18px; }
+    .tab-panel.active { display: block; }
+
+    /* Tables & Logs */
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th {
+      text-align: left;
+      padding: 9px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      background: var(--canvas);
+      border-bottom: 1px solid var(--stroke-default);
+      white-space: nowrap;
+    }
+    td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--stroke-subtle);
+      vertical-align: top;
+      color: var(--ink-primary);
+    }
+    tr:hover td { background: var(--surface-subtle); }
+
+    /* Telemetry Grid */
+    .tele-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .tele-box {
+      background: var(--surface-subtle);
+      border: 1px solid var(--stroke-subtle);
+      border-radius: var(--radius-md);
+      padding: 12px 13px;
+    }
+    .tele-label { font-size: 12px; color: var(--ink-muted); }
+    .tele-val { font-size: 18px; font-weight: 600; margin-top: 3px; font-variant-numeric: tabular-nums; }
+    .tele-sub { font-size: 12px; color: var(--ink-secondary); margin-top: 2px; }
+
+    /* Forms */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px 14px;
+    }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 12.5px; font-weight: 500; color: var(--ink-secondary); }
+    .input, select {
+      min-height: 34px;
+      padding: 6px 10px;
+      border: 1px solid var(--stroke-default);
+      border-bottom: 1.5px solid var(--stroke-strong);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      color: var(--ink-primary);
+      font-family: inherit;
+      font-size: 13.5px;
+    }
+    .input:focus, select:focus {
+      outline: none;
+      border-color: var(--brand);
+      border-bottom-width: 2px;
+    }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 34px;
+      font-size: 13px;
+      color: var(--ink-primary);
+      cursor: pointer;
+    }
+    .check-row input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--brand);
+      cursor: pointer;
+    }
+    .section-subhead {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-primary);
+      margin: 16px 0 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--stroke-subtle);
+    }
+
+    /* Filter chips */
+    .filter-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .chip-group { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chip {
+      padding: 4px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--stroke-default);
+      background: var(--surface);
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+      cursor: pointer;
+    }
+    .chip.active {
+      background: var(--brand-tint);
+      border-color: var(--brand);
+      color: var(--brand);
+      font-weight: 600;
+    }
+
+    /* Modal Dialog */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 900;
+      background: rgba(31, 27, 22, 0.34);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 460px;
+      background: var(--surface);
+      border: 1px solid var(--stroke-default);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-elevated);
+      overflow: hidden;
+    }
+    .modal-head {
+      padding: 16px 18px 12px;
+      border-bottom: 1px solid var(--stroke-subtle);
+      font-size: 16px;
+      font-weight: 600;
+    }
+    .modal-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+    .modal-foot {
+      padding: 12px 18px;
+      background: var(--surface-subtle);
+      border-top: 1px solid var(--stroke-subtle);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    /* Toast */
+    .toast-host {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 950;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 360px;
+    }
+    .toast {
+      background: var(--surface);
+      border: 1px solid var(--stroke-default);
+      border-left: 4px solid var(--brand);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-elevated);
+      padding: 10px 14px;
+      font-size: 13px;
+      color: var(--ink-primary);
+    }
+    .toast.ok { border-left-color: var(--success); }
+    .toast.err { border-left-color: var(--danger); }
+
+    .empty-state {
+      padding: 28px 16px;
+      text-align: center;
+      color: var(--ink-muted);
+      font-size: 13px;
+    }
+
+    @media (max-width: 1180px) {
+      .workspace { grid-template-columns: 1fr; }
+      .split-grid { grid-template-columns: 1fr; }
+      .fsm-wrap { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .tele-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 720px) {
+      .page { padding: 12px 12px 28px; }
+      .topbar-inner { padding: 10px 12px; }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .fsm-wrap { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .form-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Mandatory Non-Certified PoC Prototype Disclaimer -->
+  <div class="poc-strip" role="note">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+    </svg>
+    <span><strong>原型演示免责声明：</strong>本平台与硬件为基于 UniKnect Gen1 Pro（STM32 + EC200U 4G Cat.1）的社区无障碍求助概念验证原型（PoC），未经医疗/消防/无障碍应急设备认证，不能替代 110 / 120 紧急呼叫。</span>
+  </div>
+
+  <!-- Top Sticky Fluent Command Bar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="M12 8v4"/><path d="M12 16h.01"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">社区无障碍求助守望台</div>
+          <div class="brand-sub">公园长椅 / 无障碍步道户外求助桩 · 4G Cat.1 短信 · 顺序语音轮询 · 回拨免提对讲</div>
+        </div>
+      </div>
+
+      <div class="topbar-status" aria-live="polite">
+        <span id="mqtt-pill" class="pill"><span class="dot"></span><span>MQTT 连接检测中</span></span>
+        <span id="clock-pill" class="pill mono">--:--:--</span>
+        <button type="button" class="btn btn-sm" id="btn-refresh">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+          刷新
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <!-- Interactive Demo Director Bar -->
+    <section class="demo-bar" aria-label="交互演练控制台">
+      <div class="demo-actions">
+        <span class="demo-label">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          场景演练
+        </span>
+        <button type="button" class="btn btn-primary btn-sm" data-scenario="help_full_cycle">一键求助全流程</button>
+        <button type="button" class="btn btn-sm" data-scenario="false_trigger_cancel">误触撤回取消</button>
+        <button type="button" class="btn btn-sm" data-scenario="volunteer_callback">志愿者回拨自动接听</button>
+        <button type="button" class="btn btn-sm" data-scenario="tamper_tilt">立柱倾倒防拆</button>
+        <button type="button" class="btn btn-sm" data-scenario="tamper_shock">立柱撞击告警</button>
+        <button type="button" class="btn btn-sm" data-scenario="night_light_toggle">夜间照明联动</button>
+        <button type="button" class="btn btn-subtle btn-sm" data-scenario="reset_demo">复位演示桩</button>
+      </div>
+      <div id="demo-step-note" class="demo-note">点击左侧按钮可在无真机时演练完整状态机与回拨对讲</div>
+    </section>
+
+    <!-- 4-Card Fluent KPI Strip -->
+    <section class="kpi-grid" aria-label="关键运行指标">
+      <div class="kpi-card" id="kpi-active-card">
+        <div>
+          <div class="kpi-label">待响应求助 / 防拆工单</div>
+          <div class="kpi-value" id="kpi-active">0</div>
+          <div class="kpi-sub" id="kpi-active-sub">当前社区步道平稳</div>
+        </div>
+        <div class="kpi-icon" style="background:var(--danger-tint);color:var(--danger);" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        </div>
+      </div>
+
+      <div class="kpi-card">
+        <div>
+          <div class="kpi-label">在线求助桩 / 已登记</div>
+          <div class="kpi-value" id="kpi-online">0 / 0</div>
+          <div class="kpi-sub" id="kpi-online-sub">4G Cat.1 心跳保活中</div>
+        </div>
+        <div class="kpi-icon" style="background:var(--success-tint);color:var(--success);" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+        </div>
+      </div>
+
+      <div class="kpi-card">
+        <div>
+          <div class="kpi-label">今日求助触发次数</div>
+          <div class="kpi-value" id="kpi-today">0</div>
+          <div class="kpi-sub">含真实硬件按键与演练记录</div>
+        </div>
+        <div class="kpi-icon" style="background:var(--brand-tint);color:var(--brand);" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        </div>
+      </div>
+
+      <div class="kpi-card">
+        <div>
+          <div class="kpi-label">立柱防拆 / 夜间引导灯</div>
+          <div class="kpi-value" id="kpi-guard">0 / 0</div>
+          <div class="kpi-sub" id="kpi-guard-sub">倾倒防拆异常 / 亮灯桩数</div>
+        </div>
+        <div class="kpi-icon" style="background:var(--lantern-tint);color:var(--lantern);" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/></svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <!-- Left Rail: Help Posts Navigation -->
+      <aside class="card" aria-label="求助桩列表">
+        <div class="card-header">
+          <h2 class="card-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            社区求助桩
+          </h2>
+          <span class="pill" id="post-count-pill">0 台</span>
+        </div>
+        <div class="post-list" id="post-list">
+          <div class="empty-state">正在等待求助桩上报状态...</div>
+        </div>
+      </aside>
+
+      <!-- Right Main Content -->
+      <div class="main-stack">
+        <!-- Live 6-Stage Accessible Help FSM Card -->
+        <section class="card" aria-label="实时无障碍求助状态机">
+          <div class="card-header">
+            <h2 class="card-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              <span id="selected-post-title">未选择求助桩</span>
+            </h2>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <span id="selected-call-pill" class="pill">语音通道空闲</span>
+              <span id="selected-fsm-pill" class="pill ok">IDLE 待机守护</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="fsm-wrap" id="fsm-stepper">
+              <div class="fsm-step" data-step="IDLE">
+                <div class="fsm-step-num">01 · IDLE</div>
+                <div class="fsm-step-title">待机守护</div>
+                <div class="fsm-step-sub">大按钮与夜灯守望</div>
+              </div>
+              <div class="fsm-step" data-step="DEBOUNCE">
+                <div class="fsm-step-num">02 · DEBOUNCE</div>
+                <div class="fsm-step-title">长按防误触</div>
+                <div class="fsm-step-sub">2 秒确认防误碰</div>
+              </div>
+              <div class="fsm-step" data-step="LOCATE">
+                <div class="fsm-step-num">03 · LOCATE</div>
+                <div class="fsm-step-title">短超时定位</div>
+                <div class="fsm-step-sub">4 秒快锁先发求助中</div>
+              </div>
+              <div class="fsm-step" data-step="SMS_BROADCAST">
+                <div class="fsm-step-num">04 · SMS</div>
+                <div class="fsm-step-title">多志愿者短信</div>
+                <div class="fsm-step-sub">含地图链接与地标</div>
+              </div>
+              <div class="fsm-step" data-step="CALL_ROUND_ROBIN">
+                <div class="fsm-step-num">05 · CALL</div>
+                <div class="fsm-step-title">顺序语音轮询</div>
+                <div class="fsm-step-sub">无人接听自动转下一位</div>
+              </div>
+              <div class="fsm-step" data-step="WAIT_ACK">
+                <div class="fsm-step-num">06 · INTERCOM</div>
+                <div class="fsm-step-title">免提对讲 / 待签收</div>
+                <div class="fsm-step-sub">接通对讲或等待签收</div>
+              </div>
+            </div>
+
+            <div class="quick-cmd-row">
+              <div style="font-size:12.5px;color:var(--ink-secondary);" id="selected-post-meta">
+                请选择左侧求助桩以查看地标与下发远程指令
+              </div>
+              <div class="quick-cmd-btns">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-announce">远程 TTS 喊话安抚</button>
+                <button type="button" class="btn btn-sm" id="btn-ping">远程巡检 Ping</button>
+                <button type="button" class="btn btn-sm" id="btn-calibrate">校准立柱倾角</button>
+                <button type="button" class="btn btn-sm" id="btn-sim-help">远程触发求助测试</button>
+                <button type="button" class="btn btn-sm" id="btn-hangup">挂断当前通话</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Middle Split: Park Map + Active Incident Dispatch -->
+        <div class="split-grid">
+          <section class="card" aria-label="桩位地图与卫星坐标跃迁">
+            <div class="card-header">
+              <h2 class="card-title">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+                桩位地图与冷启动定位跃迁
+              </h2>
+              <span class="pill brand" id="map-loc-source">定位来源: --</span>
+            </div>
+            <div class="card-body">
+              <div id="map-container" class="map-box"></div>
+              <div class="geo-footer">
+                <div>
+                  <div><strong>当前地标：</strong><span id="geo-landmark">--</span></div>
+                  <div class="mono" style="margin-top:2px;font-size:12px;" id="geo-coords">WGS-84: -- , -- | GCJ-02: -- , --</div>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <a id="link-amap" class="btn btn-sm" target="_blank" rel="noopener noreferrer" href="#">高德地图导航 (GCJ-02)</a>
+                  <a id="link-gmap" class="btn btn-sm" target="_blank" rel="noopener noreferrer" href="#">Google Maps (WGS-84)</a>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card" aria-label="求助与防拆工单响应队列">
+            <div class="card-header">
+              <h2 class="card-title">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                求助与防拆响应队列
+              </h2>
+              <span class="pill" id="inc-count-pill">0 条</span>
+            </div>
+            <div class="incident-scroll" id="incident-list">
+              <div class="empty-state">暂无求助或防拆事件</div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Bottom Fluent Pivot Panel -->
+        <section class="card" aria-label="详情与配置管理">
+          <div class="pivot-bar" role="tablist">
+            <button type="button" class="pivot-tab active" role="tab" aria-selected="true" data-tab="comms">
+              短信镜像与语音轮询流水
+            </button>
+            <button type="button" class="pivot-tab" role="tab" aria-selected="false" data-tab="health">
+              桩体体检与每日运维日报
+            </button>
+            <button type="button" class="pivot-tab" role="tab" aria-selected="false" data-tab="contacts">
+              志愿者联系人编排
+            </button>
+            <button type="button" class="pivot-tab" role="tab" aria-selected="false" data-tab="config">
+              桩体策略与远程配置
+            </button>
+          </div>
+
+          <!-- Tab 1: Comm Logs (SMS Mirror + Voice Round-Robin + Callback Auto-Answer) -->
+          <div class="tab-panel active" id="tab-comms">
+            <div class="filter-row">
+              <div class="chip-group" id="comm-filter-group">
+                <button type="button" class="chip active" data-comm-filter="all">全部通信记录</button>
+                <button type="button" class="chip" data-comm-filter="sms">志愿者短信镜像</button>
+                <button type="button" class="chip" data-comm-filter="voice">语音轮询 / 回拨免提 / 喊话</button>
+                <button type="button" class="chip" data-comm-filter="webhook">社区网格 Webhook</button>
+              </div>
+              <span style="font-size:12px;color:var(--ink-muted);">无 USIM 卡或纯流量 eSIM 时，短信与拨号意图同步镜像至此面板</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width:140px;">时间</th>
+                    <th style="width:95px;">渠道 / 动作</th>
+                    <th style="width:170px;">志愿者 / 目标</th>
+                    <th style="width:110px;">执行模式</th>
+                    <th>内容与地图链接</th>
+                  </tr>
+                </thead>
+                <tbody id="comm-tbody">
+                  <tr><td colspan="5" class="empty-state">暂无通信流水</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Tab 2: Post Hardware Health + Daily Ops Report -->
+          <div class="tab-panel" id="tab-health">
+            <div class="tele-grid" id="tele-grid"></div>
+
+            <div class="section-subhead">硬件能力模块自检与通信链路</div>
+            <div id="cap-badges" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;"></div>
+
+            <div class="section-subhead">每日在线运维日报（自动汇总心跳电压、信号与最大倾角）</div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>日期</th>
+                    <th>设备 ID</th>
+                    <th>心跳次数</th>
+                    <th>最低供电电压</th>
+                    <th>平均 RSRP</th>
+                    <th>最大倾角</th>
+                    <th>最近心跳时间</th>
+                  </tr>
+                </thead>
+                <tbody id="daily-tbody">
+                  <tr><td colspan="7" class="empty-state">暂无运维日报记录</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Tab 3: Volunteer Contacts Management -->
+          <div class="tab-panel" id="tab-contacts">
+            <div class="filter-row">
+              <div style="font-size:13px;color:var(--ink-secondary);">
+                语音轮询严格按自上而下顺序拨打；点击「保存并下发至求助桩」通过 MQTT 写入板载 Flash。
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm" id="btn-add-contact">+ 新增志愿者</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-save-contacts">保存并下发至求助桩</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width:72px;">顺序</th>
+                    <th style="width:180px;">姓名 / 称呼</th>
+                    <th style="width:140px;">岗位角色</th>
+                    <th style="width:160px;">手机 / 固话号码</th>
+                    <th style="width:80px;">发短信</th>
+                    <th style="width:80px;">语音轮询</th>
+                    <th style="width:120px;">操作</th>
+                  </tr>
+                </thead>
+                <tbody id="contacts-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Tab 4: Post Policy & Cloud Webhook Settings -->
+          <div class="tab-panel" id="tab-config">
+            <form id="config-form">
+              <div class="section-subhead" style="margin-top:0;">桩体标识与固定降级地标（GNSS 冷启动期间兜底携带）</div>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="cfg-post-name">求助桩名称</label>
+                  <input class="input" id="cfg-post-name" type="text" />
+                </div>
+                <div class="field">
+                  <label for="cfg-post-zone">所属公园 / 社区片区</label>
+                  <input class="input" id="cfg-post-zone" type="text" />
+                </div>
+                <div class="field">
+                  <label for="cfg-post-landmark">具体地标描述</label>
+                  <input class="input" id="cfg-post-landmark" type="text" />
+                </div>
+                <div class="field">
+                  <label for="cfg-lat">固定桩位纬度 (WGS-84)</label>
+                  <input class="input mono" id="cfg-lat" type="number" step="0.000001" />
+                </div>
+                <div class="field">
+                  <label for="cfg-lon">固定桩位经度 (WGS-84)</label>
+                  <input class="input mono" id="cfg-lon" type="number" step="0.000001" />
+                </div>
+                <div class="field">
+                  <label for="cfg-map-fmt">短信地图链接格式</label>
+                  <select id="cfg-map-fmt">
+                    <option value="amap">高德地图 GCJ-02（推荐国内手机直达）</option>
+                    <option value="google">Google Maps WGS-84</option>
+                    <option value="both">同时附带高德与 Google 链接</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="section-subhead">防误触、定位超时、回拨自动接听与立柱防拆阈值</div>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="cfg-hold-ms">大按钮长按确认时长 (ms)</label>
+                  <input class="input mono" id="cfg-hold-ms" type="number" min="400" max="6000" step="100" />
+                </div>
+                <div class="field">
+                  <label for="cfg-loc-timeout">定位短超时 (秒，超时先发求助中)</label>
+                  <input class="input mono" id="cfg-loc-timeout" type="number" min="2" max="15" />
+                </div>
+                <div class="field">
+                  <label for="cfg-rings">志愿者回拨自动接听响铃次数</label>
+                  <input class="input mono" id="cfg-rings" type="number" min="1" max="6" />
+                </div>
+                <div class="field">
+                  <label for="cfg-tilt-deg">立柱倾倒防拆阈值 (度)</label>
+                  <input class="input mono" id="cfg-tilt-deg" type="number" min="15" max="85" step="1" />
+                </div>
+                <div class="field">
+                  <label for="cfg-shock-g">立柱暴力撞击阈值 (g)</label>
+                  <input class="input mono" id="cfg-shock-g" type="number" min="2.0" max="7.5" step="0.1" />
+                </div>
+                <div class="field">
+                  <label for="cfg-tts-lang">无障碍语音播报语言</label>
+                  <select id="cfg-tts-lang">
+                    <option value="zh">纯中文温和清晰播报</option>
+                    <option value="bilingual">中英双语友好播报</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="cfg-night-on">夜间引导灯开启电压 (V，暗态偏高)</label>
+                  <input class="input mono" id="cfg-night-on" type="number" min="1.2" max="3.2" step="0.05" />
+                </div>
+                <div class="field">
+                  <label for="cfg-night-off">夜间引导灯关闭电压 (V，迟滞防抖)</label>
+                  <input class="input mono" id="cfg-night-off" type="number" min="1.0" max="3.0" step="0.05" />
+                </div>
+                <div class="field">
+                  <label for="cfg-hb-s">日常运维心跳周期 (秒)</label>
+                  <input class="input mono" id="cfg-hb-s" type="number" min="15" max="86400" step="5" />
+                </div>
+              </div>
+
+              <div class="section-subhead">无障碍交互与真实蜂窝通信安全开关</div>
+              <div class="form-grid">
+                <label class="check-row"><input type="checkbox" id="cfg-auto-answer" />启用志愿者回拨自动免提接听</label>
+                <label class="check-row"><input type="checkbox" id="cfg-whitelist" />仅自动接听白名单志愿者号码</label>
+                <label class="check-row"><input type="checkbox" id="cfg-tamper-en" />启用立柱倾倒 / 破坏防拆告警</label>
+                <label class="check-row"><input type="checkbox" id="cfg-night-en" />启用 GL5528 夜间光敏照明联动</label>
+                <label class="check-row"><input type="checkbox" id="cfg-real-sms" />允许通过蜂窝模块发出真实短信（需 USIM）</label>
+                <label class="check-row"><input type="checkbox" id="cfg-real-voice" />允许通过蜂窝模块真实外呼拨号（需开通语音）</label>
+              </div>
+
+              <div style="margin-top:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                <button type="submit" class="btn btn-primary">保存配置并下发至求助桩</button>
+                <button type="button" class="btn" id="btn-reset-config-form">恢复当前板端配置</button>
+                <span id="config-dirty-hint" style="font-size:12px;color:var(--warning);display:none;">有未保存修改（自动刷新已暂停覆盖表单）</span>
+              </div>
+            </form>
+
+            <div class="section-subhead">可选：社区网格系统 HTTP Webhook 转发（默认留空，按需配置）</div>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+              <input class="input mono" id="webhook-url-input" type="url" placeholder="https://your-community-grid.example/webhook（可选，留空表示不转发）" style="flex:1;min-width:260px;" />
+              <button type="button" class="btn" id="btn-save-webhook">保存 Webhook 地址</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- Modal for ACK / Remote TTS Announce -->
+  <div class="modal-backdrop" id="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal">
+      <div class="modal-head" id="modal-title">操作确认</div>
+      <div class="modal-body" id="modal-body"></div>
+      <div class="modal-foot">
+        <button type="button" class="btn" id="modal-cancel">取消</button>
+        <button type="button" class="btn btn-primary" id="modal-confirm">确认下发</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-host" id="toast-host" aria-live="polite"></div>
+
+  <script src="vendor/leaflet.min.js"></script>
+  <script>
+    (() => {
+      const state = {
+        overview: null,
+        selectedId: null,
+        commFilter: "all",
+        contactsDraft: null,
+        contactsDirty: false,
+        configDirty: false,
+        webhookDirty: false,
+        map: null,
+        mapLayers: [],
+        lastMapKey: "",
+        modalHandler: null,
+      };
+
+      const FSM_ORDER = ["IDLE", "DEBOUNCE", "LOCATE", "SMS_BROADCAST", "CALL_ROUND_ROBIN", "WAIT_ACK"];
+      const FSM_LABELS = {
+        IDLE: "待机守护",
+        DEBOUNCE: "长按防误触",
+        LOCATE: "短超时定位",
+        SMS_BROADCAST: "志愿者短信广播",
+        CALL_ROUND_ROBIN: "顺序语音轮询",
+        IN_CALL: "免提双向对讲中",
+        WAIT_ACK: "等待志愿者签收",
+      };
+
+      const INC_TYPE_LABELS = {
+        help_request: "无障碍求助",
+        tamper_tilt: "立柱倾倒防拆",
+        tamper_shock: "立柱暴力撞击",
+      };
+
+      const INC_STATUS_LABELS = {
+        active: "待响应",
+        acked: "已受理赴现场",
+        resolved: "已协助结案",
+        cancelled: "误触已撤回",
+      };
+
+      function apiUrl(rel) {
+        const clean = String(rel || "").replace(/^\/+/, "");
+        const base = window.location.href.endsWith("/")
+          ? window.location.href
+          : window.location.href.replace(/[^/]*$/, "");
+        return new URL(clean, base).toString();
+      }
+
+      function escapeHtml(val) {
+        return String(val ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function toast(msg, kind = "info") {
+        const host = document.getElementById("toast-host");
+        const el = document.createElement("div");
+        el.className = "toast" + (kind === "ok" ? " ok" : kind === "err" ? " err" : "");
+        el.textContent = msg;
+        host.appendChild(el);
+        setTimeout(() => { el.remove(); }, 3800);
+      }
+
+      async function apiGet(rel) {
+        const res = await fetch(apiUrl(rel), { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      }
+
+      async function apiPost(rel, body) {
+        const res = await fetch(apiUrl(rel), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body || {}),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        return data;
+      }
+
+      function openModal(title, htmlBody, onConfirm) {
+        document.getElementById("modal-title").textContent = title;
+        document.getElementById("modal-body").innerHTML = htmlBody;
+        state.modalHandler = onConfirm;
+        document.getElementById("modal-backdrop").classList.add("open");
+        const firstInput = document.querySelector("#modal-body input, #modal-body textarea");
+        if (firstInput) firstInput.focus();
+      }
+
+      function closeModal() {
+        document.getElementById("modal-backdrop").classList.remove("open");
+        state.modalHandler = null;
+      }
+
+      function getSelectedPost() {
+        const posts = state.overview?.posts || [];
+        if (!posts.length) return null;
+        let found = posts.find((p) => p.device_id === state.selectedId);
+        if (!found) {
+          found = posts[0];
+          state.selectedId = found.device_id;
+        }
+        return found;
+      }
+
+      function renderTopbar(ov) {
+        const mqttPill = document.getElementById("mqtt-pill");
+        const mqtt = ov.mqtt || {};
+        if (mqtt.connected) {
+          mqttPill.className = "pill ok";
+          mqttPill.innerHTML = `<span class="dot"></span><span>MQTT 已连通 (${escapeHtml(mqtt.detail || "online")})</span>`;
+        } else {
+          mqttPill.className = "pill warn";
+          mqttPill.innerHTML = `<span class="dot"></span><span>MQTT 待连通 (${escapeHtml(mqtt.detail || "offline")})</span>`;
+        }
+        document.getElementById("clock-pill").textContent = ov.server_time || "--:--:--";
+        if (ov.demo?.step_note) {
+          document.getElementById("demo-step-note").textContent = ov.demo.step_note;
+        }
+      }
+
+      function renderKpis(ov) {
+        const s = ov.summary || {};
+        const activeEl = document.getElementById("kpi-active");
+        const activeCard = document.getElementById("kpi-active-card");
+        const activeSub = document.getElementById("kpi-active-sub");
+        activeEl.textContent = String(s.active_incidents || 0);
+        if ((s.active_incidents || 0) > 0) {
+          activeCard.classList.add("alert-active");
+          activeSub.textContent = "请尽快联系志愿者或点击受理签收";
+        } else {
+          activeCard.classList.remove("alert-active");
+          activeSub.textContent = "当前社区步道平稳";
+        }
+        document.getElementById("kpi-online").textContent = `${s.online_posts || 0} / ${s.total_posts || 0}`;
+        document.getElementById("kpi-today").textContent = String(s.today_helps || 0);
+        document.getElementById("kpi-guard").textContent = `${s.tamper_active_posts || 0} / ${s.night_lamp_on_posts || 0}`;
+      }
+
+      function renderPostList(ov) {
+        const posts = ov.posts || [];
+        document.getElementById("post-count-pill").textContent = `${posts.length} 台`;
+        const wrap = document.getElementById("post-list");
+        if (!posts.length) {
+          wrap.innerHTML = `<div class="empty-state">尚无求助桩上线，可点击上方「一键求助全流程」体验</div>`;
+          return;
+        }
+        const selected = getSelectedPost();
+        wrap.innerHTML = posts.map((p) => {
+          const isSel = selected && p.device_id === selected.device_id;
+          const fsm = p.fsm_state || "IDLE";
+          const urgent = fsm !== "IDLE" || p.tamper_active;
+          const badgeCls = urgent ? "danger" : (p.online ? "ok" : "warn");
+          const badgeTxt = p.tamper_active ? "防拆告警" : (FSM_LABELS[fsm] || fsm);
+          return `
+            <button type="button" class="post-item ${isSel ? "selected" : ""}" data-select-post="${escapeHtml(p.device_id)}">
+              <div class="post-item-head">
+                <span class="post-name" title="${escapeHtml(p.post_name || p.device_id)}">${escapeHtml(p.post_name || p.device_id)}</span>
+                <span class="pill ${badgeCls}" style="padding:2px 8px;font-size:11px;">
+                  ${urgent ? '<span class="dot pulse"></span>' : '<span class="dot"></span>'}
+                  ${escapeHtml(badgeTxt)}
+                </span>
+              </div>
+              <div class="post-meta">
+                <span class="mono">${escapeHtml(p.device_id)}</span>
+                <span>${p.is_demo ? "演练桩" : "实机硬件"}</span>
+                <span>信号 ${p.rsrp != null ? escapeHtml(p.rsrp) + " dBm" : "--"}</span>
+                <span>${p.night_lamp_on ? "夜灯已开" : "日间模式"}</span>
+              </div>
+            </button>
+          `;
+        }).join("");
+      }
+
+      function renderFsmAndHeader(post) {
+        const titleEl = document.getElementById("selected-post-title");
+        const fsmPill = document.getElementById("selected-fsm-pill");
+        const callPill = document.getElementById("selected-call-pill");
+        const metaEl = document.getElementById("selected-post-meta");
+
+        if (!post) {
+          titleEl.textContent = "未选择求助桩";
+          return;
+        }
+
+        const fsm = post.fsm_state || "IDLE";
+        const stepKey = fsm === "IN_CALL" ? "WAIT_ACK" : fsm;
+        const activeIdx = Math.max(0, FSM_ORDER.indexOf(stepKey));
+
+        titleEl.textContent = `${post.post_name || post.device_id} (${post.device_id})`;
+        const isActive = fsm !== "IDLE";
+        fsmPill.className = "pill " + (isActive ? "danger" : "ok");
+        fsmPill.innerHTML = `${isActive ? '<span class="dot pulse"></span>' : '<span class="dot"></span>'}<span>${escapeHtml(fsm)} · ${escapeHtml(FSM_LABELS[fsm] || fsm)}</span>`;
+
+        const cs = post.call_state || "IDLE";
+        if (cs === "CONNECT") {
+          callPill.className = "pill ok";
+          callPill.textContent = `免提对讲通话中 (${post.current_phone || "志愿者"})`;
+        } else if (cs === "ALERTING" || cs === "INCOMING" || cs === "DIALING") {
+          callPill.className = "pill warn";
+          callPill.textContent = `呼叫/振铃中 (${post.current_phone || "--"})`;
+        } else {
+          callPill.className = "pill";
+          callPill.textContent = "语音通道空闲";
+        }
+
+        metaEl.textContent = `片区：${post.post_zone || "--"} · 地标：${post.post_landmark || "--"} · 最近上报：${post.last_seen_str || "--"}`;
+
+        document.querySelectorAll("#fsm-stepper .fsm-step").forEach((el, idx) => {
+          el.classList.remove("passed", "active", "active-urgent");
+          if (idx < activeIdx) {
+            el.classList.add("passed");
+          } else if (idx === activeIdx) {
+            el.classList.add(isActive ? "active-urgent" : "active");
+          }
+        });
+      }
+
+      function wgsToGcj(lat, lon) {
+        if (lon < 72.004 || lon > 137.8347 || lat < 0.8293 || lat > 55.8271) return [lat, lon];
+        const a = 6378245.0, ee = 0.00669342162296594323;
+        const x = lon - 105.0, y = lat - 35.0;
+        let dLat = -100.0 + 2.0 * x + 3.0 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * Math.sqrt(Math.abs(x));
+        dLat += (20.0 * Math.sin(6.0 * x * Math.PI) + 20.0 * Math.sin(2.0 * x * Math.PI)) * 2.0 / 3.0;
+        dLat += (20.0 * Math.sin(y * Math.PI) + 40.0 * Math.sin(y / 3.0 * Math.PI)) * 2.0 / 3.0;
+        dLat += (160.0 * Math.sin(y / 12.0 * Math.PI) + 320.0 * Math.sin(y * Math.PI / 30.0)) * 2.0 / 3.0;
+        let dLon = 300.0 + x + 2.0 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * Math.sqrt(Math.abs(x));
+        dLon += (20.0 * Math.sin(6.0 * x * Math.PI) + 20.0 * Math.sin(2.0 * x * Math.PI)) * 2.0 / 3.0;
+        dLon += (20.0 * Math.sin(x * Math.PI) + 40.0 * Math.sin(x / 3.0 * Math.PI)) * 2.0 / 3.0;
+        dLon += (150.0 * Math.sin(x / 12.0 * Math.PI) + 300.0 * Math.sin(x / 30.0 * Math.PI)) * 2.0 / 3.0;
+        const radLat = lat / 180.0 * Math.PI;
+        let magic = Math.sin(radLat);
+        magic = 1 - ee * magic * magic;
+        const sqrtMagic = Math.sqrt(magic);
+        dLat = (dLat * 180.0) / ((a * (1 - ee)) / (magic * sqrtMagic) * Math.PI);
+        dLon = (dLon * 180.0) / (a / sqrtMagic * Math.cos(radLat) * Math.PI);
+        return [lat + dLat, lon + dLon];
+      }
+
+      function renderMap(post, incidents) {
+        const container = document.getElementById("map-container");
+        const srcPill = document.getElementById("map-loc-source");
+        const lmEl = document.getElementById("geo-landmark");
+        const coordEl = document.getElementById("geo-coords");
+        const amapLink = document.getElementById("link-amap");
+        const gmapLink = document.getElementById("link-gmap");
+
+        if (!post) return;
+        const lat = Number(post.lat);
+        const lon = Number(post.lon);
+        const gcjLat = Number(post.gcj_lat);
+        const gcjLon = Number(post.gcj_lon);
+        const hasCoord = Number.isFinite(lat) && Number.isFinite(lon) && (lat !== 0 || lon !== 0);
+
+        const srcText = `${post.loc_source_cn || post.loc_source || "固定桩位"}${post.satellites ? ` · ${post.satellites}星` : ""}`;
+        srcPill.textContent = `定位来源: ${srcText}`;
+        srcPill.className = "pill " + (post.loc_source === "gnss_live" ? "ok" : "brand");
+        lmEl.textContent = post.post_landmark || post.post_name || "--";
+        coordEl.textContent = hasCoord
+          ? `WGS-84: ${lat.toFixed(6)}, ${lon.toFixed(6)} | GCJ-02: ${Number.isFinite(gcjLat) ? gcjLat.toFixed(6) : "--"}, ${Number.isFinite(gcjLon) ? gcjLon.toFixed(6) : "--"}`
+          : "坐标待上报";
+
+        if (post.amap_url) { amapLink.href = post.amap_url; amapLink.style.display = "inline-flex"; }
+        else { amapLink.style.display = "none"; }
+        if (post.google_url) { gmapLink.href = post.google_url; gmapLink.style.display = "inline-flex"; }
+        else { gmapLink.style.display = "none"; }
+
+        // Find latest upgraded incident for jump trail
+        const latestInc = (incidents || []).find((i) => i.device_id === post.device_id && i.gnss_upgraded);
+        const mapKey = JSON.stringify([
+          post.device_id,
+          hasCoord ? lat.toFixed(6) : null,
+          hasCoord ? lon.toFixed(6) : null,
+          post.loc_source,
+          post.fsm_state,
+          latestInc ? [latestInc.id, latestInc.initial_lat, latestInc.initial_lon, latestInc.lat, latestInc.lon] : null,
+        ]);
+        if (mapKey === state.lastMapKey) return;
+        state.lastMapKey = mapKey;
+
+        if (typeof window.L === "undefined") {
+          container.innerHTML = `
+            <div class="map-fallback">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#0F6CBD" stroke-width="1.8"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              <div><strong>${escapeHtml(post.post_name || post.device_id)}</strong></div>
+              <div class="mono">${hasCoord ? `${lat.toFixed(6)}, ${lon.toFixed(6)}` : "等待坐标"} (${escapeHtml(srcText)})</div>
+              <div style="font-size:12px;">可直接点击下方「高德地图导航」或「Google Maps」打开手机导航</div>
+            </div>
+          `;
+          return;
+        }
+
+        const displayPt = hasCoord
+          ? (Number.isFinite(gcjLat) && Number.isFinite(gcjLon) && (gcjLat !== 0 || gcjLon !== 0)
+              ? [gcjLat, gcjLon]
+              : wgsToGcj(lat, lon))
+          : wgsToGcj(31.221912, 121.41678);
+
+        if (!state.map) {
+          state.map = window.L.map(container, { zoomControl: true, attributionControl: true }).setView(displayPt, 16);
+          const gaodeLayer = window.L.tileLayer(
+            "https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=2&style=8&x={x}&y={y}&z={z}",
+            { subdomains: "1234", maxZoom: 20, maxNativeZoom: 18, attribution: "&copy; 高德中文地图" }
+          );
+          let errCnt = 0;
+          gaodeLayer.on("tileerror", () => {
+            errCnt += 1;
+            if (errCnt === 5) {
+              window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+                maxZoom: 19, attribution: "&copy; OpenStreetMap",
+              }).addTo(state.map);
+            }
+          });
+          gaodeLayer.addTo(state.map);
+        }
+
+        state.mapLayers.forEach((ly) => state.map.removeLayer(ly));
+        state.mapLayers = [];
+
+        if (hasCoord) {
+          const isAlert = post.fsm_state && post.fsm_state !== "IDLE";
+          const mainColor = isAlert ? "#C42B1C" : (post.loc_source === "gnss_live" ? "#107C41" : "#0F6CBD");
+
+          if (latestInc && latestInc.initial_lat && latestInc.initial_lon) {
+            const p0 = wgsToGcj(Number(latestInc.initial_lat), Number(latestInc.initial_lon));
+            const p1 = wgsToGcj(Number(latestInc.lat), Number(latestInc.lon));
+            const initDot = window.L.circleMarker(p0, {
+              radius: 7, color: "#9D5308", fillColor: "#FFF5E4", fillOpacity: 0.95, weight: 2,
+            }).bindPopup("初始降级位置（固定桩位 / 缓存）");
+            const line = window.L.polyline([p0, p1], {
+              color: "#0F6CBD", weight: 2.5, dashArray: "6 6", opacity: 0.85,
+            });
+            initDot.addTo(state.map);
+            line.addTo(state.map);
+            state.mapLayers.push(initDot, line);
+          }
+
+          const halo = window.L.circle(displayPt, {
+            radius: post.loc_source === "gnss_live" ? 18 : 45,
+            color: mainColor,
+            fillColor: mainColor,
+            fillOpacity: 0.12,
+            weight: 1.5,
+          }).addTo(state.map);
+
+          const marker = window.L.circleMarker(displayPt, {
+            radius: 9,
+            color: "#FFFFFF",
+            fillColor: mainColor,
+            fillOpacity: 1,
+            weight: 2.5,
+          }).bindPopup(
+            `<strong>${escapeHtml(post.post_name || post.device_id)}</strong><br/>` +
+            `${escapeHtml(post.post_landmark || "")}<br/>` +
+            `来源: ${escapeHtml(srcText)}<br/>` +
+            `<span style="font-family:monospace">WGS-84: ${lat.toFixed(6)}, ${lon.toFixed(6)}</span>`
+          ).addTo(state.map);
+
+          state.mapLayers.push(halo, marker);
+          state.map.setView(displayPt, 16, { animate: true });
+        }
+      }
+
+      function renderIncidents(ov) {
+        const list = ov.incidents || [];
+        document.getElementById("inc-count-pill").textContent = `${list.length} 条`;
+        const wrap = document.getElementById("incident-list");
+        if (!list.length) {
+          wrap.innerHTML = `<div class="empty-state">暂无求助或防拆事件记录</div>`;
+          return;
+        }
+        wrap.innerHTML = list.map((inc) => {
+          const st = inc.status || "active";
+          const pillCls = st === "active" ? "danger" : (st === "acked" ? "brand" : (st === "resolved" ? "ok" : ""));
+          const typeTxt = INC_TYPE_LABELS[inc.type] || inc.type;
+          const dupBadge = inc.dup_count > 1 ? `<span class="pill warn" style="padding:1px 7px;font-size:11px;">幂等去重 x${inc.dup_count}</span>` : "";
+          const gnssBadge = inc.gnss_upgraded ? `<span class="pill ok" style="padding:1px 7px;font-size:11px;">已补发 GNSS 3D (${inc.satellites || 0}星)</span>` : "";
+          const canAct = st === "active" || st === "acked";
+          return `
+            <article class="inc-card status-${escapeHtml(st)}">
+              <div class="inc-head">
+                <div class="inc-title">${escapeHtml(typeTxt)} · ${escapeHtml(inc.post_name || inc.device_id)}</div>
+                <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                  ${dupBadge}
+                  ${gnssBadge}
+                  <span class="pill ${pillCls}" style="padding:1px 8px;font-size:11.5px;">${escapeHtml(INC_STATUS_LABELS[st] || st)}</span>
+                </div>
+              </div>
+              <div class="inc-meta">
+                <div>时间：<span class="mono">${escapeHtml(inc.created_str)}</span> · 事件号 <span class="mono">${escapeHtml(inc.event_id)}</span></div>
+                <div>地标：${escapeHtml(inc.post_landmark || "--")} · 定位：${escapeHtml(inc.loc_source_cn || inc.loc_source || "--")}
+                  ${inc.tilt_deg != null && inc.type !== "help_request" ? ` · 倾角 ${Number(inc.tilt_deg).toFixed(1)}°` : ""}
+                  ${inc.temp_c != null ? ` · 环境 ${Number(inc.temp_c).toFixed(1)}°C` : ""}
+                </div>
+                ${inc.acked_by ? `<div>签收人：${escapeHtml(inc.acked_by)} (${escapeHtml(inc.acked_str)})</div>` : ""}
+                ${inc.resolved_note ? `<div>结案说明：${escapeHtml(inc.resolved_note)} (${escapeHtml(inc.resolved_str)})</div>` : ""}
+                ${inc.cancel_reason ? `<div>撤回原因：${escapeHtml(inc.cancel_reason)}</div>` : ""}
+              </div>
+              <div class="inc-actions">
+                ${st === "active" ? `<button type="button" class="btn btn-primary btn-sm" data-inc-ack="${inc.id}">受理签收并语音安抚</button>` : ""}
+                ${canAct ? `<button type="button" class="btn btn-success btn-sm" data-inc-resolve="${inc.id}">到场结案</button>` : ""}
+                ${st === "active" ? `<button type="button" class="btn btn-sm" data-inc-cancel="${inc.id}">撤回 / 误触</button>` : ""}
+                ${inc.amap_url ? `<a class="btn btn-subtle btn-sm" target="_blank" rel="noopener noreferrer" href="${escapeHtml(inc.amap_url)}">高德位置</a>` : ""}
+              </div>
+            </article>
+          `;
+        }).join("");
+      }
+
+      function renderCommLogs(ov) {
+        const tbody = document.getElementById("comm-tbody");
+        let rows = ov.comm_logs || [];
+        if (state.commFilter !== "all") {
+          rows = rows.filter((r) => r.channel === state.commFilter);
+        }
+        if (!rows.length) {
+          tbody.innerHTML = `<tr><td colspan="5" class="empty-state">当前筛选条件下暂无通信记录</td></tr>`;
+          return;
+        }
+        const chMap = { sms: "短信", voice: "语音", webhook: "Webhook" };
+        tbody.innerHTML = rows.map((r) => {
+          const okCls = r.ok ? "ok" : "warn";
+          const chTxt = chMap[r.channel] || r.channel;
+          const textEsc = escapeHtml(r.content || "").replace(
+            /(https?:\/\/[^\s&lt;&gt;]+)/g,
+            '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>'
+          );
+          return `
+            <tr>
+              <td class="mono" style="font-size:12px;">${escapeHtml(r.time_str)}</td>
+              <td><span class="pill ${okCls}" style="padding:1px 8px;font-size:11.5px;">${escapeHtml(chTxt)} · ${escapeHtml(r.action || "")}</span></td>
+              <td>
+                <div style="font-weight:500;">${escapeHtml(r.target_name || "--")}</div>
+                <div class="mono" style="font-size:12px;color:var(--ink-muted);">${escapeHtml(r.target_phone || "")}</div>
+              </td>
+              <td class="mono" style="font-size:12px;color:var(--ink-secondary);">${escapeHtml(r.mode || "--")}</td>
+              <td style="font-size:12.5px;word-break:break-word;">${textEsc}</td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+      function renderHealthTab(post, ov) {
+        const grid = document.getElementById("tele-grid");
+        const capHost = document.getElementById("cap-badges");
+        if (post) {
+          const cards = [
+            {
+              label: "立柱倾斜角 (LIS2DH12)",
+              val: post.tilt_deg != null ? `${Number(post.tilt_deg).toFixed(1)}°` : "--",
+              sub: post.tamper_active ? "检测到异常倾倒/撞击" : `合加速度 ${post.mag_g != null ? Number(post.mag_g).toFixed(2) + " g" : "--"}`,
+            },
+            {
+              label: "夜间光敏与引导灯 (GL5528)",
+              val: post.night_lamp_on ? "夜间引导灯已开" : "日间关闭",
+              sub: `光敏采样 ${post.lux_v != null ? Number(post.lux_v).toFixed(2) + " V" : "--"}`,
+            },
+            {
+              label: "公园现场温湿度 (AHT20)",
+              val: post.temp_c != null ? `${Number(post.temp_c).toFixed(1)} °C` : "--",
+              sub: `相对湿度 ${post.humi_pct != null ? Number(post.humi_pct).toFixed(1) + " %" : "--"}`,
+            },
+            {
+              label: "供电与 4G 信号 (EC200U)",
+              val: post.voltage_v != null ? `${Number(post.voltage_v).toFixed(2)} V` : "--",
+              sub: `RSRP ${post.rsrp ?? "--"} dBm · SINR ${post.sinr ?? "--"} dB`,
+            },
+            {
+              label: "蜂窝 IP 与活跃 Broker",
+              val: post.ip || "--",
+              sub: post.active_broker || "--",
+            },
+            {
+              label: "黑匣子存储与离线队列",
+              val: `${post.storage_media || "--"} 介质`,
+              sub: `待补传离线消息 ${post.offline_queue || 0} 条`,
+            },
+            {
+              label: "STM32 可用内存",
+              val: post.mem_free != null ? `${(Number(post.mem_free) / 1024).toFixed(1)} KB` : "--",
+              sub: post.is_demo ? "云端演示桩" : "MicroPython 实机堆栈",
+            },
+            {
+              label: "定位状态",
+              val: post.loc_source_cn || post.loc_source || "--",
+              sub: `卫星 ${post.satellites || 0} 颗 · 新鲜度 ${post.location_age_s != null ? post.location_age_s + "s" : "--"}`,
+            },
+          ];
+          grid.innerHTML = cards.map((c) => `
+            <div class="tele-box">
+              <div class="tele-label">${escapeHtml(c.label)}</div>
+              <div class="tele-val">${escapeHtml(c.val)}</div>
+              <div class="tele-sub">${escapeHtml(c.sub)}</div>
+            </div>
+          `).join("");
+
+          const caps = post.capabilities || {};
+          const capItems = [
+            ["quectel.Voice 语音轮询/自动接听", caps.voice_module],
+            ["quectel.SMS 蜂窝短信", caps.sms_module],
+            ["quectel.LBS 基站定位", caps.lbs_module],
+            ["quectel.GNSS 卫星定位", caps.gnss_started],
+            ["quectel.Audio 本地 TTS", caps.audio_ready],
+          ];
+          capHost.innerHTML = capItems.map(([name, ok]) => `
+            <span class="pill ${ok ? "ok" : "warn"}">
+              <span class="dot"></span>${escapeHtml(name)}: ${ok ? "硬件就绪" : "降级由云端镜像承载"}
+            </span>
+          `).join("");
+        }
+
+        const daily = ov.daily_report || [];
+        const dtbody = document.getElementById("daily-tbody");
+        if (!daily.length) {
+          dtbody.innerHTML = `<tr><td colspan="7" class="empty-state">暂无每日运维心跳汇总</td></tr>`;
+        } else {
+          dtbody.innerHTML = daily.map((r) => `
+            <tr>
+              <td class="mono">${escapeHtml(r.day)}</td>
+              <td class="mono">${escapeHtml(r.device_id)}</td>
+              <td class="mono">${escapeHtml(r.hb_count)}</td>
+              <td class="mono">${r.min_v != null ? r.min_v + " V" : "--"}</td>
+              <td class="mono">${r.avg_rsrp != null ? r.avg_rsrp + " dBm" : "--"}</td>
+              <td class="mono">${r.max_tilt != null ? r.max_tilt + "°" : "--"}</td>
+              <td class="mono">${escapeHtml(r.last_time_str)}</td>
+            </tr>
+          `).join("");
+        }
+      }
+
+      function syncContactsDraft(post, force = false) {
+        if (!post) return;
+        if (!force && state.contactsDirty && state.contactsDraft) return;
+        const src = post.config?.contacts || [];
+        state.contactsDraft = src.map((c) => ({
+          name: c.name || "",
+          role: c.role || "志愿者",
+          phone: c.phone || "",
+          sms: c.sms !== false,
+          voice: c.voice !== false,
+        }));
+        state.contactsDirty = false;
+        renderContactsTable();
+      }
+
+      function renderContactsTable() {
+        const tbody = document.getElementById("contacts-tbody");
+        const list = state.contactsDraft || [];
+        if (!list.length) {
+          tbody.innerHTML = `<tr><td colspan="7" class="empty-state">暂无志愿者联系人，请点击右上角「+ 新增志愿者」</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = list.map((c, idx) => `
+          <tr>
+            <td class="mono">#${idx + 1}</td>
+            <td><input class="input" data-c-idx="${idx}" data-c-field="name" value="${escapeHtml(c.name)}" style="width:100%;" /></td>
+            <td><input class="input" data-c-idx="${idx}" data-c-field="role" value="${escapeHtml(c.role)}" style="width:100%;" /></td>
+            <td><input class="input mono" data-c-idx="${idx}" data-c-field="phone" value="${escapeHtml(c.phone)}" style="width:100%;" /></td>
+            <td><input type="checkbox" data-c-idx="${idx}" data-c-field="sms" ${c.sms ? "checked" : ""} /></td>
+            <td><input type="checkbox" data-c-idx="${idx}" data-c-field="voice" ${c.voice ? "checked" : ""} /></td>
+            <td style="white-space:nowrap;">
+              <button type="button" class="btn btn-sm" data-c-up="${idx}" ${idx === 0 ? "disabled" : ""} title="上移">↑</button>
+              <button type="button" class="btn btn-sm" data-c-down="${idx}" ${idx === list.length - 1 ? "disabled" : ""} title="下移">↓</button>
+              <button type="button" class="btn btn-sm" data-c-del="${idx}" title="删除">删</button>
+            </td>
+          </tr>
+        `).join("");
+      }
+
+      function syncConfigForm(post, ov, force = false) {
+        if (!post) return;
+        if (!state.webhookDirty && ov) {
+          document.getElementById("webhook-url-input").value = ov.webhook_url || "";
+        }
+        if (!force && state.configDirty) return;
+        const cfg = post.config || {};
+        const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ""; };
+        const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = Boolean(v); };
+
+        setVal("cfg-post-name", cfg.post_name ?? post.post_name ?? "");
+        setVal("cfg-post-zone", cfg.post_zone ?? post.post_zone ?? "");
+        setVal("cfg-post-landmark", cfg.post_landmark ?? post.post_landmark ?? "");
+        setVal("cfg-lat", cfg.post_lat ?? post.lat ?? 31.221912);
+        setVal("cfg-lon", cfg.post_lon ?? post.lon ?? 121.41678);
+        setVal("cfg-map-fmt", cfg.map_link_mode || "amap");
+        setVal("cfg-hold-ms", cfg.trigger_hold_ms ?? 2000);
+        setVal("cfg-loc-timeout", cfg.locate_timeout_s ?? 4);
+        setVal("cfg-rings", cfg.auto_answer_rings ?? 2);
+        setVal("cfg-tilt-deg", cfg.tilt_alarm_deg ?? 35);
+        setVal("cfg-shock-g", cfg.shock_alarm_g ?? 3.2);
+        setVal("cfg-tts-lang", cfg.language_mode || "zh");
+        setVal("cfg-night-on", cfg.ldr_dark_v_on ?? 2.45);
+        setVal("cfg-night-off", cfg.ldr_dark_v_off ?? 2.15);
+        setVal("cfg-hb-s", cfg.heartbeat_interval_s ?? 60);
+
+        setChk("cfg-auto-answer", cfg.auto_answer_enabled !== false);
+        setChk("cfg-whitelist", Boolean(cfg.auto_answer_whitelist_only));
+        setChk("cfg-tamper-en", cfg.tamper_enabled !== false);
+        setChk("cfg-night-en", cfg.night_light_enabled !== false);
+        setChk("cfg-real-sms", Boolean(cfg.enable_real_sms));
+        setChk("cfg-real-voice", Boolean(cfg.enable_real_voice));
+
+        state.configDirty = false;
+        document.getElementById("config-dirty-hint").style.display = "none";
+      }
+
+      function renderAll(forceFormSync = false) {
+        const ov = state.overview;
+        if (!ov) return;
+        renderTopbar(ov);
+        renderKpis(ov);
+        renderPostList(ov);
+        const post = getSelectedPost();
+        renderFsmAndHeader(post);
+        renderMap(post, ov.incidents || []);
+        renderIncidents(ov);
+        renderCommLogs(ov);
+        renderHealthTab(post, ov);
+        syncContactsDraft(post, forceFormSync);
+        syncConfigForm(post, ov, forceFormSync);
+      }
+
+      async function refreshOverview(forceFormSync = false) {
+        try {
+          state.overview = await apiGet("api/overview");
+          renderAll(forceFormSync);
+        } catch (err) {
+          console.error("refresh error:", err);
+        }
+      }
+
+      // Event Bindings
+      document.getElementById("btn-refresh").addEventListener("click", () => {
+        refreshOverview(false).then(() => toast("已刷新最新状态", "ok"));
+      });
+
+      document.querySelectorAll("[data-scenario]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const sc = btn.getAttribute("data-scenario");
+          try {
+            await apiPost("api/demo/scenario", { scenario: sc });
+            toast(`已启动演练场景：${btn.textContent.trim()}`, "ok");
+            setTimeout(() => refreshOverview(false), 350);
+          } catch (e) {
+            toast(`演练启动失败: ${e.message}`, "err");
+          }
+        });
+      });
+
+      document.getElementById("post-list").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-select-post]");
+        if (!btn) return;
+        const id = btn.getAttribute("data-select-post");
+        if (id && id !== state.selectedId) {
+          state.selectedId = id;
+          state.contactsDirty = false;
+          state.configDirty = false;
+          state.lastMapKey = "";
+          renderAll(true);
+        }
+      });
+
+      // Pivot tabs
+      document.querySelectorAll(".pivot-tab").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          const target = tab.getAttribute("data-tab");
+          document.querySelectorAll(".pivot-tab").forEach((t) => {
+            t.classList.toggle("active", t === tab);
+            t.setAttribute("aria-selected", t === tab ? "true" : "false");
+          });
+          document.querySelectorAll(".tab-panel").forEach((p) => {
+            p.classList.toggle("active", p.id === `tab-${target}`);
+          });
+        });
+      });
+
+      // Comm filters
+      document.getElementById("comm-filter-group").addEventListener("click", (e) => {
+        const chip = e.target.closest("[data-comm-filter]");
+        if (!chip) return;
+        state.commFilter = chip.getAttribute("data-comm-filter");
+        document.querySelectorAll("#comm-filter-group .chip").forEach((c) => {
+          c.classList.toggle("active", c === chip);
+        });
+        if (state.overview) renderCommLogs(state.overview);
+      });
+
+      // Quick post commands
+      document.getElementById("btn-announce").addEventListener("click", () => {
+        const post = getSelectedPost();
+        if (!post) return;
+        openModal(
+          `远程语音喊话安抚 · ${post.post_name || post.device_id}`,
+          `<div class="field">
+             <label for="m-tts-text">现场扬声器播报内容（自动分段防截断）</label>
+             <input class="input" id="m-tts-text" type="text" value="您好，社区志愿者陈阿姨已在赶来路上，请原地休息不要着急。" />
+           </div>`,
+          async () => {
+            const text = document.getElementById("m-tts-text").value.trim();
+            if (!text) return toast("请输入喊话内容", "err");
+            await apiPost(`api/posts/${encodeURIComponent(post.device_id)}/announce`, { text });
+            closeModal();
+            toast("已下发远程 TTS 语音喊话", "ok");
+            refreshOverview(false);
+          }
+        );
+      });
+
+      document.getElementById("btn-ping").addEventListener("click", async () => {
+        const post = getSelectedPost();
+        if (!post) return;
+        await apiPost(`api/posts/${encodeURIComponent(post.device_id)}/ping`, {});
+        toast("已下发远程巡检 Ping 指令", "ok");
+      });
+
+      document.getElementById("btn-calibrate").addEventListener("click", async () => {
+        const post = getSelectedPost();
+        if (!post) return;
+        await apiPost(`api/posts/${encodeURIComponent(post.device_id)}/calibrate`, {});
+        toast("已下发立柱倾角基准校准指令", "ok");
+      });
+
+      document.getElementById("btn-sim-help").addEventListener("click", async () => {
+        const post = getSelectedPost();
+        if (!post) return;
+        await apiPost(`api/posts/${encodeURIComponent(post.device_id)}/simulate_help`, {});
+        toast("已向设备下发远程模拟求助测试", "ok");
+      });
+
+      document.getElementById("btn-hangup").addEventListener("click", async () => {
+        const post = getSelectedPost();
+        if (!post) return;
+        await apiPost(`api/posts/${encodeURIComponent(post.device_id)}/hangup`, {});
+        toast("已下发挂断当前通话指令", "ok");
+      });
+
+      // Incident actions
+      document.getElementById("incident-list").addEventListener("click", async (e) => {
+        const ackBtn = e.target.closest("[data-inc-ack]");
+        if (ackBtn) {
+          const id = ackBtn.getAttribute("data-inc-ack");
+          openModal(
+            "受理求助签收并语音安抚",
+            `<div class="field">
+               <label for="m-op">值班志愿者 / 网格员姓名</label>
+               <input class="input" id="m-op" type="text" value="陈阿姨（社区网格员）" />
+             </div>
+             <div class="field">
+               <label for="m-note">下发至求助桩播报的安抚语音</label>
+               <input class="input" id="m-note" type="text" value="您好，网格员陈阿姨已收到您的求助，三分钟内赶到现场，请安心休息。" />
+             </div>`,
+            async () => {
+              const operator = document.getElementById("m-op").value.trim() || "社区网格员";
+              const voice_note = document.getElementById("m-note").value.trim();
+              await apiPost(`api/incidents/${id}/ack`, { operator, voice_note });
+              closeModal();
+              toast("已签收并向现场求助桩下发安抚语音", "ok");
+              refreshOverview(false);
+            }
+          );
+          return;
+        }
+        const resBtn = e.target.closest("[data-inc-resolve]");
+        if (resBtn) {
+          const id = resBtn.getAttribute("data-inc-resolve");
+          await apiPost(`api/incidents/${id}/resolve`, { operator: "社区网格员", note: "志愿者已到场协助完毕" });
+          toast("工单已结案，求助桩恢复待机守护", "ok");
+          refreshOverview(false);
+          return;
+        }
+        const canBtn = e.target.closest("[data-inc-cancel]");
+        if (canBtn) {
+          const id = canBtn.getAttribute("data-inc-cancel");
+          await apiPost(`api/incidents/${id}/cancel`, { reason: "dispatch_false_trigger" });
+          toast("已撤回求助工单", "ok");
+          refreshOverview(false);
+        }
+      });
+
+      // Contacts editor
+      document.getElementById("contacts-tbody").addEventListener("input", (e) => {
+        const idx = Number(e.target.getAttribute("data-c-idx"));
+        const field = e.target.getAttribute("data-c-field");
+        if (!Number.isFinite(idx) || !field || !state.contactsDraft) return;
+        state.contactsDraft[idx][field] = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+        state.contactsDirty = true;
+      });
+      document.getElementById("contacts-tbody").addEventListener("click", (e) => {
+        if (!state.contactsDraft) return;
+        const up = e.target.closest("[data-c-up]");
+        const dn = e.target.closest("[data-c-down]");
+        const del = e.target.closest("[data-c-del]");
+        if (up) {
+          const i = Number(up.getAttribute("data-c-up"));
+          if (i > 0) {
+            [state.contactsDraft[i - 1], state.contactsDraft[i]] = [state.contactsDraft[i], state.contactsDraft[i - 1]];
+            state.contactsDirty = true;
+            renderContactsTable();
+          }
+        } else if (dn) {
+          const i = Number(dn.getAttribute("data-c-down"));
+          if (i < state.contactsDraft.length - 1) {
+            [state.contactsDraft[i + 1], state.contactsDraft[i]] = [state.contactsDraft[i], state.contactsDraft[i + 1]];
+            state.contactsDirty = true;
+            renderContactsTable();
+          }
+        } else if (del) {
+          const i = Number(del.getAttribute("data-c-del"));
+          state.contactsDraft.splice(i, 1);
+          state.contactsDirty = true;
+          renderContactsTable();
+        }
+      });
+
+      document.getElementById("btn-add-contact").addEventListener("click", () => {
+        state.contactsDraft = state.contactsDraft || [];
+        if (state.contactsDraft.length >= 6) return toast("最多支持配置 6 位志愿者", "err");
+        state.contactsDraft.push({ name: "新志愿者", role: "社区志愿者", phone: "13800138009", sms: true, voice: true });
+        state.contactsDirty = true;
+        renderContactsTable();
+      });
+
+      document.getElementById("btn-save-contacts").addEventListener("click", async () => {
+        const post = getSelectedPost();
+        if (!post) return;
+        try {
+          await apiPost(`api/posts/${encodeURIComponent(post.device_id)}/contacts`, { contacts: state.contactsDraft || [] });
+          state.contactsDirty = false;
+          toast("志愿者通讯录已保存并下发至求助桩", "ok");
+          refreshOverview(true);
+        } catch (err) {
+          toast(`保存失败: ${err.message}`, "err");
+        }
+      });
+
+      // Config form dirty protection & submit
+      document.getElementById("config-form").addEventListener("input", () => {
+        state.configDirty = true;
+        document.getElementById("config-dirty-hint").style.display = "inline";
+      });
+      document.getElementById("btn-reset-config-form").addEventListener("click", () => {
+        state.configDirty = false;
+        syncConfigForm(getSelectedPost(), state.overview, true);
+        toast("已恢复为板端当前配置");
+      });
+      document.getElementById("config-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const post = getSelectedPost();
+        if (!post) return;
+        const payload = {
+          post_name: document.getElementById("cfg-post-name").value.trim(),
+          post_zone: document.getElementById("cfg-post-zone").value.trim(),
+          post_landmark: document.getElementById("cfg-post-landmark").value.trim(),
+          post_lat: Number(document.getElementById("cfg-lat").value),
+          post_lon: Number(document.getElementById("cfg-lon").value),
+          map_link_mode: document.getElementById("cfg-map-fmt").value,
+          trigger_hold_ms: Number(document.getElementById("cfg-hold-ms").value),
+          locate_timeout_s: Number(document.getElementById("cfg-loc-timeout").value),
+          auto_answer_rings: Number(document.getElementById("cfg-rings").value),
+          tilt_alarm_deg: Number(document.getElementById("cfg-tilt-deg").value),
+          shock_alarm_g: Number(document.getElementById("cfg-shock-g").value),
+          language_mode: document.getElementById("cfg-tts-lang").value,
+          ldr_dark_v_on: Number(document.getElementById("cfg-night-on").value),
+          ldr_dark_v_off: Number(document.getElementById("cfg-night-off").value),
+          heartbeat_interval_s: Number(document.getElementById("cfg-hb-s").value),
+          auto_answer_enabled: document.getElementById("cfg-auto-answer").checked,
+          auto_answer_whitelist_only: document.getElementById("cfg-whitelist").checked,
+          tamper_enabled: document.getElementById("cfg-tamper-en").checked,
+          night_light_enabled: document.getElementById("cfg-night-en").checked,
+          enable_real_sms: document.getElementById("cfg-real-sms").checked,
+          enable_real_voice: document.getElementById("cfg-real-voice").checked,
+        };
+        try {
+          await apiPost(`api/posts/${encodeURIComponent(post.device_id)}/config`, payload);
+          state.configDirty = false;
+          document.getElementById("config-dirty-hint").style.display = "none";
+          toast("桩体策略已保存并下发至设备", "ok");
+          refreshOverview(true);
+        } catch (err) {
+          toast(`配置下发失败: ${err.message}`, "err");
+        }
+      });
+
+      document.getElementById("webhook-url-input").addEventListener("input", () => {
+        state.webhookDirty = true;
+      });
+      document.getElementById("btn-save-webhook").addEventListener("click", async () => {
+        const url = document.getElementById("webhook-url-input").value.trim();
+        try {
+          await apiPost("api/settings/webhook", { webhook_url: url });
+          state.webhookDirty = false;
+          toast(url ? "社区网格 Webhook 地址已保存" : "已清空 Webhook 地址", "ok");
+        } catch (err) {
+          toast(`保存失败: ${err.message}`, "err");
+        }
+      });
+
+      // Modal events
+      document.getElementById("modal-cancel").addEventListener("click", closeModal);
+      document.getElementById("modal-backdrop").addEventListener("click", (e) => {
+        if (e.target.id === "modal-backdrop") closeModal();
+      });
+      document.getElementById("modal-confirm").addEventListener("click", () => {
+        if (state.modalHandler) state.modalHandler();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closeModal();
+      });
+
+      // Boot polling
+      refreshOverview(true);
+      setInterval(() => refreshOverview(false), 2200);
+    })();
+  </script>
+</body>
+</html>

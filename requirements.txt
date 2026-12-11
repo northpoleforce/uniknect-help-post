@@ -1,0 +1,5 @@
+# server/ 后端仅使用 Python 3.8+ 标准库，直接运行看板无需安装第三方包。
+# 以下依赖仅用于宿主机串口刷机脚本（tools/deploy_help_post.py）与单元测试（tests/）：
+
+pyserial>=3.5
+pytest>=6.2

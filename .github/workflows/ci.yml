@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install host dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+
+      - name: Run syntax, JS check, and pytest suite
+        run: python tools/verify_help_post.py
+
+      - name: Check MicroPython compatibility pitfalls
+        run: |
+          python - <<'PY'
+          import ast, glob, sys
+          bad = []
+          for path in sorted(glob.glob("micropython/help_post/*.py")):
+              tree = ast.parse(open(path, encoding="utf-8").read(), filename=path)
+              for node in ast.walk(tree):
+                  if isinstance(node, ast.Attribute) and node.attr in ("isalnum", "splitlines"):
+                      bad.append(f"{path}:{node.lineno}: unsupported MicroPython str.{node.attr}()")
+                  if isinstance(node, ast.Call):
+                      fn = node.func
+                      name = fn.attr if isinstance(fn, ast.Attribute) else (fn.id if isinstance(fn, ast.Name) else "")
+                      if name == "Pin" and node.args and isinstance(node.args[0], ast.Constant) and node.args[0].value == "D8":
+                          bad.append(f"{path}:{node.lineno}: Pin('D8') conflicts with USART3 REPL")
+          if bad:
+              print("\n".join(bad), file=sys.stderr)
+              sys.exit(1)
+          print("MicroPython compatibility AST guard passed.")
+          PY
