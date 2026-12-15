@@ -446,6 +446,7 @@ class HelpCallSmsEngine:
             return rec
 
         target = self.pending_contacts[self.current_idx]
+        eid = self.active_event_id
         phone = str(target["phone"]).strip()
         self.current_phone = phone
         self.current_contact_name = target.get("name", "")
@@ -485,7 +486,7 @@ class HelpCallSmsEngine:
         self.last_voice_status = mode
         rec = {
             "action": "dial",
-            "event_id": self.active_event_id,
+            "event_id": eid,
             "idx": self.current_idx + 1,
             "total": len(self.pending_contacts),
             "name": self.current_contact_name,
@@ -798,10 +799,20 @@ class CellularMQTTLink:
                 from umqtt.robust import MQTTClient
                 self._mqtt_cls = MQTTClient
 
+        uid_suffix = ""
+        try:
+            import machine
+            if hasattr(machine, "unique_id"):
+                raw_uid = machine.unique_id()
+                uid_suffix = "".join("%02x" % b for b in raw_uid[-2:])
+        except Exception:
+            pass
+        cid_base = "%s_hp_%s%04d" % (self.device_id, uid_suffix, hp_clock.ticks_ms() % 10000)
+
         for host, port in endpoints:
             try:
                 c = self._mqtt_cls(
-                    client_id=self.device_id + "_hp",
+                    client_id=cid_base,
                     server=host,
                     port=port,
                     user=self.user if host == self.broker else None,

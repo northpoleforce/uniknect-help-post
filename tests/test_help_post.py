@@ -548,3 +548,151 @@ def test_server_mqtt_loopback_dedup_and_api_end_to_end():
         bridge.stop()
         store.close()
         broker.stop()
+
+
+def test_engine_wall_clock_partial_state_ack_race_and_comm_dedup(tmp_path):
+    """回归验证：时钟未同步不误判离线、局部上报不覆盖状态、ACK 并发不回退、SMS 流水去重与前端字段一致。"""
+    store = HelpPostStore(str(tmp_path / "reg.db"))
+    try:
+        # 1. 设备未同步 RTC（2000 纪元时间戳）上报状态，云端按服务器到达时间判定在线
+        store.upsert_post_state(
+            "hp_reg",
+            {
+                "fsm_state": "WAIT_ACK",
+                "active_event_id": "evt_reg_1",
+                "night_lamp_on": True,
+                "is_dark": True,
+                "ts": 946684800,
+            },
+        )
+        p = next(x for x in store.get_overview()["posts"] if x["device_id"] == "hp_reg")
+        assert p["online"] is True
+        assert p["night_lamp_on"] == 1
+
+        # 2. 仅上报 tamper 局部字段时，不得把既有 fsm_state / active_event_id / night_lamp_on 清零
+        store.upsert_post_state("hp_reg", {"tamper_active": True, "tilt_deg": 42.5})
+        p2 = next(x for x in store.get_overview()["posts"] if x["device_id"] == "hp_reg")
+        assert p2["tamper_active"] == 1
+        assert p2["fsm_state"] == "WAIT_ACK"
+        assert p2["active_event_id"] == "evt_reg_1"
+        assert p2["night_lamp_on"] == 1
+
+        # 3. 签收工单后，在途的旧 state(active_acked=0) 晚到不得回退 active_acked=1
+        sms_rec = {
+            "event_id": "evt_reg_1",
+            "kind": "help_initial",
+            "name": "陈阿姨",
+            "phone": "13800138001",
+            "ok": True,
+            "mode": "safe_guard_mirror",
+            "text": "[无障碍求助中] 测试内容",
+            "ts": int(time.time()),
+        }
+        inc_info = store.record_help_or_tamper(
+            "hp_reg",
+            {"event_id": "evt_reg_1", "type": "help_request", "sms_records": [sms_rec]},
+        )
+        # 重复收到相同 SMS 日志记录时自动去重
+        store.record_comm_payload("hp_reg", {"event_id": "evt_reg_1", "channel": "sms", "records": [sms_rec]})
+        store.ack_incident(inc_info["id"], operator="陈阿姨")
+        store.upsert_post_state("hp_reg", {"fsm_state": "WAIT_ACK", "active_event_id": "evt_reg_1", "active_acked": False})
+
+        ov = store.get_overview()
+        p3 = next(x for x in ov["posts"] if x["device_id"] == "hp_reg")
+        assert p3["active_acked"] == 1
+        assert p3["active_acked_by"] == "陈阿姨"
+        sms_logs = [c for c in ov["comm_logs"] if c["event_id"] == "evt_reg_1" and c["channel"] == "sms"]
+        assert len(sms_logs) == 1
+        assert sms_logs[0]["contact_name"] == "陈阿姨"
+        assert sms_logs[0]["text"] == "[无障碍求助中] 测试内容"
+    finally:
+        store.close()
+
+    # 4. 确认前端 renderCommLogs 使用真实后端字段 contact_name / phone / text
+    html = open(os.path.join(ROOT_DIR, "web", "help_post.html"), encoding="utf-8").read()
+    assert "r.contact_name" in html and "r.phone" in html and "r.text" in html
+
+    # 5. 确认 safe_guard_skip 语音日志保留 event_id
+    eng = HelpCallSmsEngine()
+    cfg = hp_config.clone_default_config()
+    cfg["enable_real_voice"] = False
+    rec = eng.start_round_robin_call(cfg, "evt_voice_guard_1", now_ms=1000)
+    assert rec is not None and rec["event_id"] == "evt_voice_guard_1"
+
+    # 6. 模拟 EC200U quectel.File.open(path, "a") 初始指针在偏移 0 的硬件特性，验证 append_line 先 SEEK_END 追加且超限轮转
+    from hp_storage import _QuectelFileBackend
+
+    class _Ec200uFakeFileHandle:
+        def __init__(self, store_map, path, mode):
+            self._store = store_map
+            self._path = path
+            if mode == "w":
+                store_map[path] = bytearray()
+            elif path not in store_map:
+                if mode == "r":
+                    raise OSError(2, "ENOENT")
+                store_map[path] = bytearray()
+            # 忠实模拟 EC200U：即使 mode=="a"，打开时指针仍在 0
+            self._pos = 0
+
+        def seek(self, offset, whence=0):
+            buf = self._store[self._path]
+            if whence == 0:
+                self._pos = max(0, min(len(buf), offset))
+            elif whence == 2:
+                self._pos = max(0, min(len(buf), len(buf) + offset))
+            return self._pos
+
+        def tell(self):
+            return self._pos
+
+        def read(self, n=-1):
+            buf = self._store[self._path]
+            chunk = bytes(buf[self._pos:] if n < 0 else buf[self._pos:self._pos + n])
+            self._pos += len(chunk)
+            return chunk
+
+        def write(self, data):
+            if isinstance(data, str):
+                data = data.encode("utf-8")
+            buf = self._store[self._path]
+            end = self._pos + len(data)
+            if end > len(buf):
+                buf.extend(b"\x00" * (end - len(buf)))
+            buf[self._pos:end] = data
+            self._pos = end
+            return len(data)
+
+        def close(self):
+            pass
+
+    class _Ec200uFakeFile:
+        SEEK_SET = 0
+        SEEK_END = 2
+        _files = {}
+
+        @classmethod
+        def open(cls, path, mode="r"):
+            return _Ec200uFakeFileHandle(cls._files, path, mode)
+
+        @classmethod
+        def remove(cls, path):
+            cls._files.pop(path, None)
+
+        @classmethod
+        def statvfs(cls, _part):
+            return (1546508, 530000)
+
+    qb = _QuectelFileBackend(_Ec200uFakeFile)
+    qb.append_line("hp_bb.jsonl", '{"seq":1}', max_bytes=64)
+    qb.append_line("hp_bb.jsonl", '{"seq":2}', max_bytes=64)
+    qb.append_line("hp_bb.jsonl", '{"seq":3}', max_bytes=64)
+    raw = qb.read_text("hp_bb.jsonl")
+    assert raw == '{"seq":1}\n{"seq":2}\n{"seq":3}\n', f"unexpected append content: {raw!r}"
+    # 触发超限轮转
+    for i in range(4, 10):
+        qb.append_line("hp_bb.jsonl", '{"seq":%d,"pad":"1234567890"}' % i, max_bytes=80)
+    raw_rot = qb.read_text("hp_bb.jsonl")
+    assert '{"seq":9' in raw_rot and raw_rot.endswith("\n")
+
+

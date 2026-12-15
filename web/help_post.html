@@ -1575,9 +1575,11 @@
           ? `WGS-84: ${lat.toFixed(6)}, ${lon.toFixed(6)} | GCJ-02: ${Number.isFinite(gcjLat) ? gcjLat.toFixed(6) : "--"}, ${Number.isFinite(gcjLon) ? gcjLon.toFixed(6) : "--"}`
           : "坐标待上报";
 
-        if (post.amap_url) { amapLink.href = post.amap_url; amapLink.style.display = "inline-flex"; }
+        const safeAmap = safeHttpUrl(post.amap_url);
+        const safeGmap = safeHttpUrl(post.google_url);
+        if (safeAmap) { amapLink.href = safeAmap; amapLink.style.display = "inline-flex"; }
         else { amapLink.style.display = "none"; }
-        if (post.google_url) { gmapLink.href = post.google_url; gmapLink.style.display = "inline-flex"; }
+        if (safeGmap) { gmapLink.href = safeGmap; gmapLink.style.display = "inline-flex"; }
         else { gmapLink.style.display = "none"; }
 
         // Find latest upgraded incident for jump trail
@@ -1736,14 +1738,16 @@
         tbody.innerHTML = rows.map((r) => {
           const okCls = r.ok ? "ok" : "warn";
           const chTxt = chMap[r.channel] || r.channel;
-          const textEsc = linkifySafeText(r.content || "");
+          const contactName = r.contact_name || r.target_name || "--";
+          const contactPhone = r.phone || r.target_phone || "";
+          const textEsc = linkifySafeText(r.text || r.content || "");
           return `
             <tr>
               <td class="mono" style="font-size:12px;">${escapeHtml(r.time_str)}</td>
               <td><span class="pill ${okCls}" style="padding:1px 8px;font-size:11.5px;">${escapeHtml(chTxt)} · ${escapeHtml(r.action || "")}</span></td>
               <td>
-                <div style="font-weight:500;">${escapeHtml(r.target_name || "--")}</div>
-                <div class="mono" style="font-size:12px;color:var(--ink-muted);">${escapeHtml(r.target_phone || "")}</div>
+                <div style="font-weight:500;">${escapeHtml(contactName)}</div>
+                <div class="mono" style="font-size:12px;color:var(--ink-muted);">${escapeHtml(contactPhone)}</div>
               </td>
               <td class="mono" style="font-size:12px;color:var(--ink-secondary);">${escapeHtml(r.mode || "--")}</td>
               <td style="font-size:12.5px;word-break:break-word;">${textEsc}</td>
@@ -2023,29 +2027,45 @@
       document.getElementById("btn-ping").addEventListener("click", async () => {
         const post = getSelectedPost();
         if (!post) return;
-        await apiPost(`api/posts/${encodeURIComponent(post.device_id)}/ping`, {});
-        toast("已下发远程巡检 Ping 指令", "ok");
+        try {
+          await apiPost(`api/posts/${encodeURIComponent(post.device_id)}/ping`, {});
+          toast("已下发远程巡检 Ping 指令", "ok");
+        } catch (err) {
+          toast(`Ping 下发失败: ${err.message}`, "err");
+        }
       });
 
       document.getElementById("btn-calibrate").addEventListener("click", async () => {
         const post = getSelectedPost();
         if (!post) return;
-        await apiPost(`api/posts/${encodeURIComponent(post.device_id)}/calibrate`, {});
-        toast("已下发立柱倾角基准校准指令", "ok");
+        try {
+          await apiPost(`api/posts/${encodeURIComponent(post.device_id)}/calibrate`, {});
+          toast("已下发立柱倾角基准校准指令", "ok");
+        } catch (err) {
+          toast(`校准下发失败: ${err.message}`, "err");
+        }
       });
 
       document.getElementById("btn-sim-help").addEventListener("click", async () => {
         const post = getSelectedPost();
         if (!post) return;
-        await apiPost(`api/posts/${encodeURIComponent(post.device_id)}/simulate_help`, {});
-        toast("已向设备下发远程模拟求助测试", "ok");
+        try {
+          await apiPost(`api/posts/${encodeURIComponent(post.device_id)}/simulate_help`, {});
+          toast("已向设备下发远程模拟求助测试", "ok");
+        } catch (err) {
+          toast(`模拟求助下发失败: ${err.message}`, "err");
+        }
       });
 
       document.getElementById("btn-hangup").addEventListener("click", async () => {
         const post = getSelectedPost();
         if (!post) return;
-        await apiPost(`api/posts/${encodeURIComponent(post.device_id)}/hangup`, {});
-        toast("已下发挂断当前通话指令", "ok");
+        try {
+          await apiPost(`api/posts/${encodeURIComponent(post.device_id)}/hangup`, {});
+          toast("已下发挂断当前通话指令", "ok");
+        } catch (err) {
+          toast(`挂断下发失败: ${err.message}`, "err");
+        }
       });
 
       // Incident actions
@@ -2077,17 +2097,25 @@
         const resBtn = e.target.closest("[data-inc-resolve]");
         if (resBtn) {
           const id = resBtn.getAttribute("data-inc-resolve");
-          await apiPost(`api/incidents/${id}/resolve`, { operator: "社区网格员", note: "志愿者已到场协助完毕" });
-          toast("工单已结案，求助桩恢复待机守护", "ok");
-          refreshOverview(false);
+          try {
+            await apiPost(`api/incidents/${id}/resolve`, { operator: "社区网格员", note: "志愿者已到场协助完毕" });
+            toast("工单已结案，求助桩恢复待机守护", "ok");
+            refreshOverview(false);
+          } catch (err) {
+            toast(`结案失败: ${err.message}`, "err");
+          }
           return;
         }
         const canBtn = e.target.closest("[data-inc-cancel]");
         if (canBtn) {
           const id = canBtn.getAttribute("data-inc-cancel");
-          await apiPost(`api/incidents/${id}/cancel`, { reason: "dispatch_false_trigger" });
-          toast("已撤回求助工单", "ok");
-          refreshOverview(false);
+          try {
+            await apiPost(`api/incidents/${id}/cancel`, { reason: "dispatch_false_trigger" });
+            toast("已撤回求助工单", "ok");
+            refreshOverview(false);
+          } catch (err) {
+            toast(`撤回失败: ${err.message}`, "err");
+          }
         }
       });
 
@@ -2216,8 +2244,13 @@
       document.getElementById("modal-backdrop").addEventListener("click", (e) => {
         if (e.target.id === "modal-backdrop") closeModal();
       });
-      document.getElementById("modal-confirm").addEventListener("click", () => {
-        if (state.modalHandler) state.modalHandler();
+      document.getElementById("modal-confirm").addEventListener("click", async () => {
+        if (!state.modalHandler) return;
+        try {
+          await state.modalHandler();
+        } catch (err) {
+          toast(`操作失败: ${err.message}`, "err");
+        }
       });
       document.addEventListener("keydown", (e) => {
         if (e.key === "Escape") closeModal();

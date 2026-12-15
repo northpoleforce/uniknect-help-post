@@ -1,6 +1,6 @@
 # 实机排障与踩坑手册
 
-以下记录了 STM32 NUCLEO-F413ZH + QADP-EC200UCNAA-Arduino 真机调试中遇到的 6 个问题，文末还有常见异常速查表。
+以下记录了 STM32 NUCLEO-F413ZH + QADP-EC200UCNAA-Arduino 真机调试中遇到的 7 个问题，文末还有常见异常速查表。
 
 ## 真机调试中遇到的问题
 
@@ -35,6 +35,12 @@
 ### 6. 旧版板载固件缺少 `quectel.SMS` / `quectel.LBS`
 
 实机检查 `dir(quectel)` 时发现，部分出厂的 `1.27.0-preview` 固件已经包含 `Audio`、`Voice`、`GNSS`、`Network`、`File`，但没有编入新版 `v1.6.0` 的 `SMS` 和 `LBS`。固件改成了启动时动态探测这两个模块：存在且插 USIM 时直接原生调用；缺失时自动回退到 4G MQTT 把短信原文镜像到 Web 调度台，并在网页“桩体体检”页签里如实显示各个模块的就绪状态。
+
+### 7. EC200U `quectel.File.open(path, "a")` 指针停在偏移 0
+
+为降低黑匣子写入耗时，把 `hp_blackbox.jsonl` 从全量重写改为追加写后，实机读取 UFS 文件发现新写入的内容覆盖了文件开头，把第一行 JSON 截成了残缺片段。单独在开发板上用 `f.tell()` 测试确认：EC200U 底层 `File.open(path, "a")` 打开已有文件时不会截断文件，但文件指针停在偏移 `0`，不会自动跳到文件末尾。
+
+解决办法是在 `_QuectelFileBackend.append_line()` 打开文件后立即调用 `f.seek(0, File.SEEK_END)` 并用 `f.tell()` 读取当前真实长度：未超过上限时直接从文件尾 O(1) 追加，超过上限或发生异常时关闭文件再执行轮转重写。这样既消除了反复全量读写的阻塞，也避免了黑匣子文件被从头覆盖。
 
 ## 常见异常速查表
 

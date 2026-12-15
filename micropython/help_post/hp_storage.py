@@ -43,11 +43,24 @@ class _LocalFlashBackend:
                 pass
 
     def append_line(self, path, line, max_bytes=16384):
+        fp = self._p(path)
+        data = (line + "\n").encode("utf-8")
+        try:
+            sz = os.stat(fp)[6]
+        except Exception:
+            sz = 0
+        if sz + len(data) <= max_bytes:
+            with open(fp, "ab") as f:
+                f.write(data)
+            try:
+                os.sync()
+            except Exception:
+                pass
+            return
         cur = self.read_text(path) or ""
         nxt = cur + line + "\n"
-        if len(nxt.encode("utf-8")) > max_bytes:
-            lines = [x for x in nxt.replace("\r\n", "\n").split("\n") if x]
-            nxt = "\n".join(lines[-(max(10, len(lines) // 2)):]) + "\n"
+        lines = [x for x in nxt.replace("\r\n", "\n").split("\n") if x]
+        nxt = "\n".join(lines[-(max(10, len(lines) // 2)):]) + "\n"
         self.write_text(path, nxt)
 
     def remove(self, path):
@@ -67,6 +80,7 @@ class _QuectelFileBackend:
 
     def __init__(self, file_cls):
         self._File = file_cls
+        self._size_hint = {}
 
     def probe_sd(self):
         probe_path = "SD:hp_sd_probe.tmp"
@@ -127,12 +141,35 @@ class _QuectelFileBackend:
             f.close()
 
     def append_line(self, path, line, max_bytes=32768):
-        cur = self.read_text(path) or ""
-        nxt = cur + line + "\n"
-        if len(nxt.encode("utf-8")) > max_bytes:
-            lines = [x for x in nxt.replace("\r\n", "\n").split("\n") if x]
-            nxt = "\n".join(lines[-(max(20, len(lines) // 2)):]) + "\n"
-        self.write_text(path, nxt)
+        data = (line + "\n").encode("utf-8")
+        f = None
+        need_rotate = False
+        try:
+            # EC200U AT+QFOPEN("a") 打开后文件指针停在偏移 0，必须先 SEEK_END 才能真正追加并获得准确长度
+            f = self._File.open(path, "a")
+            f.seek(0, self._File.SEEK_END)
+            cur_sz = int(f.tell())
+            if cur_sz + len(data) <= max_bytes:
+                f.write(data)
+                self._size_hint[path] = cur_sz + len(data)
+                return
+            need_rotate = True
+        except Exception:
+            need_rotate = True
+        finally:
+            if f is not None:
+                try:
+                    f.close()
+                except Exception:
+                    pass
+        if need_rotate:
+            cur = self.read_text(path) or ""
+            nxt = cur + line + "\n"
+            if len(nxt.encode("utf-8")) > max_bytes:
+                lines = [x for x in nxt.replace("\r\n", "\n").split("\n") if x]
+                nxt = "\n".join(lines[-(max(20, len(lines) // 2)):]) + "\n"
+            self.write_text(path, nxt)
+            self._size_hint[path] = len(nxt.encode("utf-8"))
 
     def remove(self, path):
         try:

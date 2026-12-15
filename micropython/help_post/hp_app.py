@@ -239,7 +239,6 @@ class HelpPostApp:
         }
         self._emit_or_queue("help", payload)
         if sms_results:
-            self._emit_or_queue("call_log", {"event_id": self.active_event_id, "channel": "sms", "records": sms_results})
             self.feedback.speak_prompt("sms_sent", interrupt=False, urgent=True)
 
         # 若尚未拿到实时 3D GNSS，启动后台 90s 非阻塞补发追踪窗口
@@ -401,6 +400,8 @@ class HelpPostApp:
                 "audio_ready": self.feedback.audio_ready,
             },
             "config_snapshot": {
+                "post_lat": self.cfg["post_lat"],
+                "post_lon": self.cfg["post_lon"],
                 "trigger_hold_ms": self.cfg["trigger_hold_ms"],
                 "locate_timeout_s": self.cfg["locate_timeout_s"],
                 "cancel_window_s": self.cfg["cancel_window_s"],
@@ -408,9 +409,12 @@ class HelpPostApp:
                 "auto_answer_enabled": self.cfg["auto_answer_enabled"],
                 "auto_answer_rings": self.cfg["auto_answer_rings"],
                 "auto_answer_whitelist_only": self.cfg["auto_answer_whitelist_only"],
+                "tamper_enabled": self.cfg["tamper_enabled"],
                 "tilt_alarm_deg": self.cfg["tilt_alarm_deg"],
                 "shock_alarm_g": self.cfg["shock_alarm_g"],
                 "night_light_enabled": self.cfg["night_light_enabled"],
+                "ldr_dark_v_on": self.cfg["ldr_dark_v_on"],
+                "ldr_dark_v_off": self.cfg["ldr_dark_v_off"],
                 "language_mode": self.cfg["language_mode"],
                 "map_link_mode": self.cfg["map_link_mode"],
                 "enable_real_sms": self.cfg["enable_real_sms"],

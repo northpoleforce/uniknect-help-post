@@ -1,5 +1,15 @@
 # 变更记录
 
+## v1.1.1 (2026-12-15)
+
+### 端云真机联调修复
+
+- 设备端 `hp_storage.py`：黑匣子日志写入改为 O(1) 追加并超限轮转；针对 EC200U `quectel.File.open(path, "a")` 初始指针停在偏移 0 的底层行为，写入前显式 `seek(0, SEEK_END)` 并通过 `tell()` 校验真实长度，防止覆盖文件头并显著缩短求助触发后的 UFS 阻塞时间。
+- 设备端 `hp_app.py` / `hp_comms.py`：移除求助派发时重复发送的 `call_log` SMS 镜像；修复 `safe_guard_skip` 语音记录丢失 `event_id`；为 MQTT `client_id` 附加板卡 `unique_id` 与时间戳后缀避免公共 Broker 冲突；补全 `config_snapshot` 中缺失的 `post_lat`、`post_lon`、`tamper_enabled`、`ldr_dark_v_on`、`ldr_dark_v_off`。
+- 云端 `server/help_post_engine.py`：`posts.last_seen_ts` 统一使用服务端到达时间并校验设备事件时间戳，避免 RTC 未同步或时钟漂移误判离线；局部状态更新保留已有字段；同一求助工单已签收时防止在途旧 `state` 包回退 `active_acked`；短信与语音流水增加 60 秒窗口幂等去重。
+- 前端 `web/help_post.html`：修复 `renderCommLogs()` 读取字段名与后端 `contact_name`、`phone`、`text` 不一致导致列表显示为空的问题，并为快捷操作与弹窗提交补充异常提示。
+- 测试与文档：在 `tests/test_help_post.py` 增加上述端云回归测试与 EC200U 追加指针行为模拟测试，在 `docs/troubleshooting.md` 补充第 7 条真机排障记录。
+
 ## v1.1.0 (2026-12-11)
 
 ### 安全与部署加固

@@ -21,6 +21,17 @@ def _now_ts():
     return int(time.time())
 
 
+def _safe_event_ts(raw_ts):
+    now = _now_ts()
+    try:
+        v = int(raw_ts)
+        if 1700000000 <= v <= now + 86400:
+            return v
+    except Exception:
+        pass
+    return now
+
+
 def _local_day(ts=None):
     return time.strftime("%Y-%m-%d", time.localtime(ts or time.time()))
 
@@ -229,7 +240,7 @@ class HelpPostStore:
         return lat, lon, gcj_lat, gcj_lon, amap_url, google_url
 
     def upsert_post_state(self, device_id, data, is_demo=False):
-        now = int(data.get("ts") or _now_ts())
+        seen_ts = _now_ts()
         lat, lon, gcj_lat, gcj_lon, amap_url, google_url = self._enrich_geo(data)
         with self._lock:
             existing = self._conn.execute("SELECT * FROM posts WHERE device_id=?", (device_id,)).fetchone()
@@ -261,12 +272,40 @@ class HelpPostStore:
                 except Exception:
                     stats = {}
 
+            def _keep_bool(key, default):
+                if key in data:
+                    return 1 if data[key] else 0
+                return int(existing[key]) if existing is not None else (1 if default else 0)
+
             loc_src = data.get("loc_source") or (existing["loc_source"] if existing else "site_fixed")
             loc_src_cn = data.get("loc_source_cn") or hp_geo.loc_source_cn(loc_src)
             demo_flag = int(is_demo) if existing is None else (int(existing["is_demo"]) if not is_demo else 1)
             if not is_demo and existing is not None and existing["is_demo"] == 1:
                 # 真实硬件以相同 device_id 上线时取消 demo 标记
                 demo_flag = 0
+
+            fsm_val = data.get("fsm_state") or (existing["fsm_state"] if existing else hp_config.STATE_IDLE)
+            active_eid = data["active_event_id"] if "active_event_id" in data else (existing["active_event_id"] if existing else None)
+            call_st = data.get("call_state") or (existing["call_state"] if existing else "IDLE")
+            cur_phone = data["current_phone"] if "current_phone" in data else (existing["current_phone"] if existing else "")
+            acked_by = data["active_acked_by"] if "active_acked_by" in data else (existing["active_acked_by"] if existing else "")
+            loc_age = data["location_age_s"] if "location_age_s" in data else (existing["location_age_s"] if existing else None)
+            sats = int(data["satellites"] or 0) if "satellites" in data else (int(existing["satellites"] or 0) if existing else 0)
+            v_src = data.get("voltage_source") or (existing["voltage_source"] if existing else "stm32_vbat")
+            s_media = data.get("storage_media") or (existing["storage_media"] if existing else "UFS")
+            off_q = int(data["offline_queue"] or 0) if "offline_queue" in data else (int(existing["offline_queue"] or 0) if existing else 0)
+
+            active_acked_val = _keep_bool("active_acked", False)
+            if (
+                existing is not None
+                and active_eid
+                and existing["active_event_id"] == active_eid
+                and int(existing["active_acked"] or 0) == 1
+                and active_acked_val == 0
+            ):
+                active_acked_val = 1
+                if not acked_by:
+                    acked_by = existing["active_acked_by"] or ""
 
             self._conn.execute(
                 """
@@ -333,41 +372,42 @@ class HelpPostStore:
                     data.get("post_name") or base_cfg.get("post_name", device_id),
                     data.get("post_zone") or base_cfg.get("post_zone", ""),
                     data.get("post_landmark") or base_cfg.get("post_landmark", ""),
-                    data.get("fsm_state") or hp_config.STATE_IDLE,
-                    data.get("active_event_id"),
-                    1 if data.get("active_acked") else 0,
-                    data.get("active_acked_by") or "",
-                    data.get("call_state") or "IDLE",
-                    data.get("current_phone") or "",
-                    1 if data.get("tamper_active") else 0,
+                    fsm_val,
+                    active_eid,
+                    active_acked_val,
+                    acked_by,
+                    call_st,
+                    cur_phone,
+                    _keep_bool("tamper_active", False),
                     data.get("tilt_deg"),
                     data.get("mag_g"),
                     lat, lon, gcj_lat, gcj_lon, amap_url, google_url,
-                    loc_src, loc_src_cn, data.get("location_age_s"), int(data.get("satellites") or 0),
+                    loc_src, loc_src_cn, loc_age, sats,
                     data.get("temp_c"), data.get("humi_pct"), data.get("lux_v"),
-                    1 if data.get("is_dark") else 0,
-                    1 if data.get("night_lamp_on") else 0,
+                    _keep_bool("is_dark", False),
+                    _keep_bool("night_lamp_on", False),
                     data.get("voltage_v"), data.get("battery_pct"),
-                    data.get("voltage_source") or "stm32_vbat",
+                    v_src,
                     data.get("rsrp"), data.get("sinr"),
-                    1 if data.get("net_online", True) else 0,
-                    1 if data.get("mqtt_online", True) else 0,
+                    _keep_bool("net_online", True),
+                    _keep_bool("mqtt_online", True),
                     data.get("active_broker") or "",
                     data.get("ip") or "",
-                    data.get("storage_media") or "UFS",
-                    int(data.get("offline_queue") or 0),
+                    s_media,
+                    off_q,
                     data.get("mem_free"),
                     json.dumps(caps or {}, ensure_ascii=False),
                     json.dumps(base_cfg, ensure_ascii=False),
                     json.dumps(stats or {}, ensure_ascii=False),
                     demo_flag,
-                    now,
+                    seen_ts,
                 ),
             )
             self._conn.commit()
 
     def record_help_or_tamper(self, device_id, data, default_type="help_request"):
-        now = int(data.get("ts") or _now_ts())
+        now = _safe_event_ts(data.get("ts"))
+        seen_ts = _now_ts()
         etype = str(data.get("type") or default_type)
         event_id = str(data.get("event_id") or f"{etype}_{device_id}_{now}")
 
@@ -385,7 +425,7 @@ class HelpPostStore:
                 )
                 self._conn.execute(
                     "UPDATE posts SET fsm_state='IDLE', active_event_id=NULL, call_state='IDLE', last_seen_ts=? WHERE device_id=?",
-                    (now, device_id),
+                    (seen_ts, device_id),
                 )
                 for rec in (data.get("sms_records") or []):
                     self._insert_comm_log_unlocked(device_id, event_id, "sms", "help_cancel", rec)
@@ -476,7 +516,7 @@ class HelpPostStore:
                 (
                     lat, lon, gcj_lat, gcj_lon, amap_url, google_url,
                     loc_src, loc_src_cn, int(data.get("location_age_s") or 0),
-                    int(data.get("satellites") or 0), now, device_id,
+                    int(data.get("satellites") or 0), _now_ts(), device_id,
                 ),
             )
             for rec in (data.get("sms_records") or []):
@@ -486,6 +526,22 @@ class HelpPostStore:
     def _insert_comm_log_unlocked(self, device_id, event_id, channel, action, rec):
         if not isinstance(rec, dict):
             return
+        eid = str(event_id or rec.get("event_id") or "")
+        ch = str(channel)
+        act = str(action or rec.get("action") or rec.get("kind") or "event")
+        phone = str(rec.get("phone") or "")
+        ts_val = _safe_event_ts(rec.get("ts"))
+        if eid and act not in ("incoming_ring",):
+            dup = self._conn.execute(
+                """
+                SELECT id FROM comm_logs
+                WHERE device_id=? AND event_id=? AND channel=? AND action=? AND phone=? AND ABS(ts - ?) <= 60
+                LIMIT 1
+                """,
+                (device_id, eid, ch, act, phone, ts_val),
+            ).fetchone()
+            if dup is not None:
+                return
         self._conn.execute(
             """
             INSERT INTO comm_logs (
@@ -494,16 +550,16 @@ class HelpPostStore:
             """,
             (
                 device_id,
-                str(event_id or rec.get("event_id") or ""),
-                str(channel),
-                str(action or rec.get("action") or rec.get("kind") or "event"),
+                eid,
+                ch,
+                act,
                 str(rec.get("name") or rec.get("contact_name") or ""),
-                str(rec.get("phone") or ""),
+                phone,
                 str(rec.get("mode") or ""),
                 1 if rec.get("ok") else 0,
                 str(rec.get("text") or rec.get("err") or ""),
                 json.dumps(rec, ensure_ascii=False),
-                int(rec.get("ts") or _now_ts()),
+                ts_val,
             ),
         )
 
@@ -520,7 +576,8 @@ class HelpPostStore:
             self._conn.commit()
 
     def record_heartbeat(self, device_id, data):
-        now = int(data.get("ts") or _now_ts())
+        now = _safe_event_ts(data.get("ts"))
+        seen_ts = _now_ts()
         day = str(data.get("day") or _local_day(now))
         with self._lock:
             self._conn.execute(
@@ -555,7 +612,7 @@ class HelpPostStore:
                     data.get("rsrp"), data.get("sinr"),
                     data.get("temp_c"), data.get("humi_pct"),
                     data.get("lux_v"), 1 if data.get("night_lamp_on") else 0,
-                    data.get("tilt_deg"), now, device_id,
+                    data.get("tilt_deg"), seen_ts, device_id,
                 ),
             )
             self._conn.commit()
